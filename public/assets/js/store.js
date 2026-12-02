@@ -409,6 +409,7 @@ const Store = (function () {
       specialty: payload.specialty,
       title: payload.title,
       active: payload.active,
+      role: payload.role,
     };
     if (payload.password) data.password = payload.password;
 

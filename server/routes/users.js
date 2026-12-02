@@ -42,9 +42,20 @@ router.put('/:id', protect, supervisorOnly, asyncHandler(async (req, res) => {
   if (req.body.username !== undefined) user.username = req.body.username;
   if (req.body.specialty !== undefined) user.specialty = req.body.specialty || null;
   if (req.body.title !== undefined) user.title = req.body.title;
-  if (req.body.active !== undefined) user.active = !!req.body.active;
+  if (req.body.active !== undefined) {
+    if (String(user._id) === String(req.user._id) && req.body.active === false) { res.status(400); throw new Error('لا يمكنك إيقاف حسابك الحالي.'); }
+    user.active = !!req.body.active;
+  }
 
-  // لا يُسمح بتغيير الدور من واجهة الأعضاء؛ حماية من رفع الصلاحيات
+  // مشرف التقنية وحده يستطيع تغيير الصلاحيات (الدور) لأي مستخدم
+  if (req.user.role === 'supervisor' && req.body.role !== undefined) {
+    const ROLES = ['secretary', 'director', 'supervisor', 'member'];
+    if (!ROLES.includes(req.body.role)) { res.status(400); throw new Error('الدور غير صالح.'); }
+    if (String(user._id) === String(req.user._id) && req.body.role !== 'supervisor') { res.status(400); throw new Error('لا يمكنك تخفيض صلاحيتك الخاصة.'); }
+    user.role = req.body.role;
+  }
+
+  // لا يُسمح لغير المشرف التقني بتغيير الدور من واجهة الأعضاء؛ حماية من رفع الصلاحيات
   if (req.body.password) {
     if (String(req.body.password).length < 6) {
       res.status(400);

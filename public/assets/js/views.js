@@ -391,6 +391,7 @@ async function viewProfile(viewer, target) {
       (isSelf && !leaderViewer ? '<button class="btn btn-gold" data-action="open-assign">' + icon('plus', 17) + ' إضافة مهمة جديدة</button>' : '') +
       (isSelf ? '<a class="btn btn-sm btn-outline-gold" href="#/settings">' + icon('settings', 15) + ' إعدادات الحساب</a>' : '') +
       '<a class="btn btn-sm btn-outline-gold" href="#/member-report/' + target.id + '" title="تقرير إنجاز قابل للطباعة">' + icon('print', 15) + ' تقرير الإنجاز</a>' +
+      (canEdit ? '<button class="btn btn-sm btn-outline-gold" data-action="edit-member" data-member-id="' + target.id + '">' + icon('edit', 15) + ' تعديل الملف الشخصي</button>' : '') +
     '</div>' +
   '</section>';
 

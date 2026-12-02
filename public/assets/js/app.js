@@ -519,9 +519,11 @@ async function handleForm(form) {
     const payload = {
       name: fd.get('name'),
       username: fd.get('username'),
-      specialty: fd.get('specialty'),
+      specialty: fd.get('specialty') || null,
+      title: fd.get('title') || undefined,
       password: fd.get('password'),
-      active: fd.get('active') === 'on'
+      active: fd.get('active') === 'on',
+      role: fd.get('role') || undefined
     };
     if (memberId) {
       await Store.updateMember(memberId, payload);
@@ -804,36 +806,43 @@ function openMemberModal(memberId) {
   if (!isSupervisor(user)) { showToast('لا تملك صلاحية إدارة الأعضاء.', 'error'); return; }
   const member = memberId ? Store.getUserSync(memberId) : null;
   if (memberId && !member) { showToast('العضو غير موجود.', 'error'); return; }
-  const specialtyOpts = Object.keys(SPECIALTIES).map(function (k) {
+  const specialtyOpts = '<option value="">— بدون تخصص —</option>' + Object.keys(SPECIALTIES).map(function (k) {
     return '<option value="' + k + '" ' + (member && member.specialty === k ? 'selected' : '') + '>' + SPECIALTIES[k].name + '</option>';
+  }).join('');
+  const isLeadership = !!member && member.role && member.role !== 'member';
+  const currentRole = member ? member.role : 'member';
+  const ROLE_IDS = ['member', 'secretary', 'director', 'supervisor'];
+  const roleOpts = ROLE_IDS.map(function (r) {
+    const label = (typeof roleInfo === 'function' ? roleInfo({ role: r }).label : r);
+    return '<option value="' + r + '" ' + (currentRole === r ? 'selected' : '') + '>' + escapeHtml(label) + '</option>';
   }).join('');
 
   const body = '<form class="modal-form" data-form="member" data-member-id="' + (member ? member.id : '') + '">' +
     '<div class="modal-body">' +
       '<div class="auth-error" data-form-error hidden>' + icon('alert', 16) + '<span></span></div>' +
       '<div class="form-grid">' +
-        '<div class="field span-2"><label for="member-name">اسم العضو <span class="req">*</span></label><input id="member-name" name="name" type="text" required maxlength="80" placeholder="الاسم الكامل" value="' + escapeHtml(member ? member.name : '') + '"></div>' +
-        '<div class="field"><label for="member-username">اسم المستخدم <span class="req">*</span></label><input id="member-username" name="username" type="text" required pattern="[a-z0-9._\\-]{3,24}" dir="ltr" placeholder="username" value="' + escapeHtml(member ? member.username : '') + '"><div class="form-hint">حروف لاتينية صغيرة وأرقام فقط (٣–٢٤ حرفاً).</div></div>' +
-        '<div class="field"><label for="member-specialty">التخصص <span class="req">*</span></label><select id="member-specialty" name="specialty" required>' + specialtyOpts + '</select></div>' +
-        '<div class="field"><label for="member-password">' + (member ? 'كلمة مرور جديدة (اختياري)' : 'كلمة المرور <span class="req">*</span>') + '</label><input id="member-password" name="password" type="password" autocomplete="new-password" ' + (member ? '' : 'required') + ' minlength="6" placeholder="٦ أحرف على الأقل"><div class="form-hint">' + (member ? 'اتركها فارغة للإبقاء على كلمة المرور الحالية.' : 'يمكن للعضو تغييرها لاحقاً من إعداداته.') + '</div></div>' +
+        '<div class="field span-2"><label for="member-name">الاسم <span class="req">*</span></label><input id="member-name" name="name" type="text" required maxlength="80" placeholder="الاسم الكامل" value="' + escapeHtml(member ? member.name : '') + '"></div>' +
+        '<div class="field"><label for="member-username">اسم المستخدم <span class="req">*</span></label><input id="member-username" name="username" type="text" required pattern="[a-z0-9._\\-]{3,24}" dir="ltr" placeholder="username" value="' + escapeHtml(member ? member.username : '') + '"><div class="form-hint">حروف لاتينية صغيرة وأرقام فقط.</div></div>' +
+        '<div class="field"><label for="member-title">الصفة / المسمى الوظيفي</label><input id="member-title" name="title" type="text" maxlength="120" placeholder="مثال: مدير المركز الإعلامي" value="' + escapeHtml(member ? member.title : '') + '"></div>' +
+        '<div class="field"><label for="member-specialty">التخصص</label><select id="member-specialty" name="specialty">' + specialtyOpts + '</select></div>' +
+        (member ? '<div class="field"><label for="member-role">الصلاحية / الدور</label><select id="member-role" name="role">' + roleOpts + '</select><div class="form-hint">مشرف التقنية وحده يغيّر الصلاحيات. الترقية/التخفيض تسري فوراً.</div></div>' : '') +
+        '<div class="field"><label for="member-password">' + (member ? 'كلمة مرور جديدة (اختياري)' : 'كلمة المرور <span class="req">*</span>') + '</label><input id="member-password" name="password" type="password" autocomplete="new-password" ' + (member ? '' : 'required') + ' minlength="6" placeholder="٦ أحرف على الأقل"><div class="form-hint">' + (member ? 'اتركها فارغة للإبقاء على كلمة المرور الحالية.' : 'كلمة مرور أولية للحساب.') + '</div></div>' +
         (member ? '<div class="field" style="justify-content:center"><label>حالة الحساب</label><label style="display:flex;align-items:center;gap:8px;font-weight:600;padding-top:10px"><input type="checkbox" name="active" ' + (member.active ? 'checked' : '') + ' style="width:18px;min-height:18px;accent-color:var(--emerald-700)"> حساب نشط</label></div>' : '') +
-        '<div class="identity-note span-2">' + icon('shield', 15) + '<span>يملك العضو حساباً مستقلاً يعرض مهامه وإنجازاته فقط، ولا يستطيع الاطلاع على حسابات زملائه أو التقارير القيادية.</span></div>' +
+        '<div class="identity-note span-2">' + icon('shield', 15) + '<span>بصفتك مشرف التقنية، تملك صلاحية تعديل الملف الشخصي لأي مستخدم (اسم، مستخدم، صفة، تخصص، صلاحية، حالة، كلمة مرور).</span></div>' +
       '</div>' +
     '</div>' +
     '<div class="modal-foot">' +
-      '<button class="btn btn-gold" type="submit">' + icon('check', 16) + (member ? ' حفظ التعديلات' : ' إضافة العضو') + '</button>' +
+      '<button class="btn btn-gold" type="submit">' + icon('check', 16) + (member ? ' حفظ التعديلات' : ' إضافة') + '</button>' +
       '<button class="btn btn-ghost" type="button" data-action="close-modal">إلغاء</button>' +
     '</div>' +
   '</form>';
 
   openModal({
-    title: member ? 'تعديل بيانات العضو' : 'إضافة عضو جديد',
-    subtitle: member ? 'حدّث بيانات الحساب أو كلمة المرور.' : 'أنشئ حساباً شخصياً لعضو من فريق المركز الإعلامي.',
+    title: member ? 'تعديل الملف الشخصي' : 'إضافة مستخدم جديد',
+    subtitle: member ? 'حدّث البيانات أو كلمة المرور أو الصلاحية.' : 'أنشئ حساباً شخصياً.',
     content: body
   });
-}
-
-/* ---------- التنبيهات وقائمة الحساب ---------- */
+}/* ---------- التنبيهات وقائمة الحساب ---------- */
 
 async function openNotifications() {
   const user = Store.currentUser();
