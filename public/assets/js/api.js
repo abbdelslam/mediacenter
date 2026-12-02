@@ -242,4 +242,6 @@ window.API = {
   exportData: exportData,
   resetData: resetData,
   clearTasks: clearTasks,
+  getPresence: getPresence,
+  getActiveUsers: getActiveUsers,
 };

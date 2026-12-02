@@ -6,8 +6,10 @@
 
 let deferredInstallPrompt = null;
 let ActiveRoute = { name: 'dashboard' };
+let presenceTimer = null;
 
 document.addEventListener('DOMContentLoaded', async function () {
+  Store.subscribe(function () { paintPresence(); });
   // إظهار حالة التحميل حتى تكتمل تهيئة المتجر
   const app = document.getElementById('app');
   if (app) app.innerHTML = '<div style="text-align:center;padding:40px;color:#6b7a72;font-family:Cairo,sans-serif">جاري تحميل النظام...</div>';
@@ -124,10 +126,12 @@ async function renderRouteView() {
   else html = emptyState('الصفحة غير موجودة', 'عد إلى الصفحة الرئيسية للمتابعة.', 'info');
 
   view.innerHTML = html;
+  paintPresence();
   document.title = pageTitle(route) + ' • ' + (Store.state.settings.centerName || APP_META.name);
 }
 
 async function renderShell(user, route) {
+  startPresence();
   ActiveRoute = route;
   const settings = Store.state.settings;
   const role = roleInfo(user);
@@ -1067,4 +1071,30 @@ async function clearTasksFlow() {
   await Store.clearTasks();
   await refreshShellKeepRouteAsync();
   showToast('تم حذف جميع المهام.', 'success');
+}
+
+function startPresence() {
+  if (presenceTimer) clearInterval(presenceTimer);
+  const tick = function () { if (Store.currentUser()) { Store.refreshPresence(); } };
+  tick();
+  presenceTimer = setInterval(tick, 15000);
+}
+
+function paintPresence() {
+  const el = document.getElementById('presence-panel');
+  if (!el) return;
+  const p = Store.presence();
+  el.innerHTML = presencePanelHtml(p.active || [], p);
+}
+
+function presencePanelHtml(active, p) {
+  const list = active.length ? active.map(function (u) {
+    return '<div class="presence-item">' + avatar(u, 'sm') +
+      '<span class="presence-name">' + escapeHtml(u.name) + '</span>' +
+      '<span class="presence-role muted">' + escapeHtml(roleInfo(u).short) + '</span>' +
+      '<span class="presence-dot online" title="نشط الآن"></span></div>';
+  }).join('') : '<p class="muted" style="font-size:11px;margin:4px 0">لا يوجد أحد نشط الآن.</p>';
+  return '<div class="card-head"><div><h3>' + icon('users', 17) + ' الأشخاص النشطون الآن</h3><div class="sub">من يعمل في التطبيق حالياً (تحديث لحظي)</div></div>' +
+    '<span class="badge badge-status status-done">' + fmtNumber(active.length) + ' نشط</span></div>' +
+    '<div class="presence-list">' + list + '</div>';
 }

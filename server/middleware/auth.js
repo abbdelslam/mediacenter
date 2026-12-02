@@ -1,4 +1,4 @@
-const jwt = require('jsonwebtoken');
+﻿const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
 /**
@@ -26,6 +26,7 @@ const protect = async (req, res, next) => {
     }
 
     req.user = user;
+    touchLastSeen(user);
     return next();
   } catch (error) {
     return res.status(401).json({ message: 'الجلسة منتهية أو التوكن غير صالح. سجّل الدخول مجدداً.' });
@@ -47,4 +48,16 @@ const supervisorOnly = (req, res, next) => {
   return res.status(403).json({ message: 'غير مصرح، هذا الإجراء لمشرف التقنية فقط.' });
 };
 
-module.exports = { protect, leader, supervisorOnly };
+module.exports = { protect, leader, supervisorOnly, LEADER_ROLES: ['secretary', 'director', 'supervisor'] };
+
+
+const lastSeenThrottle = {};
+function touchLastSeen(user) {
+  try {
+    const key = String(user._id);
+    const now = Date.now();
+    if (lastSeenThrottle[key] && now - lastSeenThrottle[key] < 30000) return;
+    lastSeenThrottle[key] = now;
+    User.updateOne({ _id: user._id }, { $set: { lastSeenAt: new Date() } }).catch(function () {});
+  } catch (e) {}
+}

@@ -1,4 +1,4 @@
-// نقطة دخول التطبيق: Express + الواجهة الثابتة + API
+﻿// نقطة دخول التطبيق: Express + الواجهة الثابتة + API
 // على Vercel يتعرّف المشروع تلقائياً على تطبيق Express من هذا الملف،
 // وتُخدم ملفات public/ عبر شبكة Vercel، بينما يعمل /api داخل Vercel Function.
 const path = require('path');
@@ -39,6 +39,7 @@ app.use('/api', async function (req, res, next) {
 
 app.use('/api/auth', require('./server/routes/auth'));
 app.use('/api/users', require('./server/routes/users'));
+app.use('/api/presence', require('./server/routes/presence'));
 app.use('/api/tasks', require('./server/routes/tasks'));
 app.use('/api/entities', require('./server/routes/entities'));
 app.use('/api/settings', require('./server/routes/settings'));

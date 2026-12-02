@@ -15,6 +15,7 @@ const Store = (function () {
   const subscribers = new Set();
   const usersCache = {};
   let tasksCache = [];
+  let presenceCache = { users: [], active: [], onlineCount: 0, now: null };
   let entitiesCache = [];
   let settingsCache = {
     centerName: (typeof APP_META !== 'undefined' && APP_META.name) || 'المركز الإعلامي لمجمع البحوث الإسلامية',
@@ -302,6 +303,20 @@ const Store = (function () {
     const users = await API.getDirectory();
     (users || []).forEach(cacheUser);
   }
+
+  async function refreshPresence() {
+    try {
+      const data = await API.getPresence();
+      presenceCache = data || presenceCache;
+      emit();
+    } catch (e) {}
+    return presenceCache;
+  }
+
+  function presence() { return presenceCache; }
+  function activeNow() { return presenceCache.active || []; }
+  function onlineCount() { return presenceCache.onlineCount || 0; }
+  function isOnline(id) { const uid = idOf(id); return (presenceCache.users || []).some(function (u) { return idOf(u._id || u.id) === uid && u.online; }); }
 
   async function refreshTasks() {
     const tasks = await API.getTasks({});
@@ -591,6 +606,11 @@ const Store = (function () {
     resetLogo: resetLogo,
     exportData: exportData,
     resetData: resetData,
+    refreshPresence: refreshPresence,
+    presence: presence,
+    activeNow: activeNow,
+    onlineCount: onlineCount,
+    isOnline: isOnline,
     clearTasks: clearTasks,
     summarize: summarize,
     entityBreakdown: entityBreakdown,

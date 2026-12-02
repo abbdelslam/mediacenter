@@ -636,6 +636,7 @@ async function viewMembers(viewer) {
     '</div>' +
     '<div class="cards-grid">' + active.map(memberCard).join('') + inactive.map(memberCard).join('') + '</div>' +
     (viewer && isSupervisor(viewer) ? leadershipSection() : '') +
+    '<section class="card" id="presence-panel" style="margin-top:18px"></section>' +
     (active.length + inactive.length === 0 ? emptyState('لا يوجد أعضاء', 'أضف أول عضو إلى المركز الإعلامي.', 'users') : '') +
   '</div>';
 }

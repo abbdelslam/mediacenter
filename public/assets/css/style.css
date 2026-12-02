@@ -2148,3 +2148,10 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--emerald-
   .report-one-page .report-meta { font-size: 8px; }
   .no-print { display: none !important; }
 }
+
+.presence-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.presence-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; background: #f5f3ec; }
+.presence-name { font-weight: 700; font-size: 12px; }
+.presence-role { font-size: 10px; margin-inline-start: auto; }
+.presence-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 9px; }
+.presence-dot.online { background: #2a8662; box-shadow: 0 0 0 3px rgba(42,134,98,.18); }
