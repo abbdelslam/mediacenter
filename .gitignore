@@ -1,0 +1,35 @@
+# تبعيات Node
+node_modules/
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# تسجيلات البناء
+build/
+dist/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# نظام التشغيل
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Vercel
+.vercel
+
+# قواعد البيانات محلياً
+*.db
+*.sqlite
+
+#macOS
+__MACOSX

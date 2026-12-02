@@ -171,7 +171,7 @@ git push -u origin main
 | المتغير | القيمة | مطلوب |
 |---|---|---|
 | `MONGODB_URI` | رابط MongoDB Atlas | نعم |
-| `JWT_SECRET` | قيمة عشوائية طويلة (32+ حرفاً) | نعم |
+| `JWT_SECRET` | قيمة عشوائية طويلة (32+ حرفاً) تختارها أنت | نعم |
 | `NODE_ENV` | `production` | نعم |
 | `SEED_PASSWORD` | كلمة مرور أولية قوية | اختياري (لـ seed فقط) |
 
@@ -181,6 +181,16 @@ git push -u origin main
    - `https://<domain>/api/health` يجب أن يعيد `{"status":"OK"}`.
    - صفحة الدخول تظهر بالعربية RTL.
    - تسجيل الدخول بـ `director` / `123456` يعمل وتظهر البيانات.
+
+> **كيف تحصل على `JWT_SECRET`؟** لا يوفّره MongoDB ولا أمر `seed`؛ هو مفتاح سرّي تختاره أنت لتوقيع جلسات الدخول. ولّد قيمة عشوائية مرة واحدة في PowerShell:
+>
+> ```powershell
+> -join ((48..57)+(65..90)+(97..122) | Get-Random -Count 48 | ForEach-Object {[char]$_})
+> ```
+>
+> انسخ الناتج وضعه في `.env` وفي Vercel بنفس القيمة. لا تشاركه، وتغييره ينهي كل الجلسات الحالية.
+>
+> `npm run seed` يحتاج فقط `MONGODB_URI` (و`SEED_PASSWORD` اختيارياً)؛ لا يحتاج `JWT_SECRET`.
 
 > **كيف يعمل النشر؟** Vercel يكتشف تطبيق Express في `index.js` ويحوّله إلى Vercel Function واحدة تخدم `/api/*`، بينما يخدم مجلد `public/` الملفات الثابتة عبر شبكة Vercel. لا حاجة لأي توجيه إضافي في `vercel.json`.
 >

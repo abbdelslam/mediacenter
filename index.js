@@ -54,6 +54,7 @@ if (!process.env.VERCEL) {
     res.sendFile(path.join(publicDir, 'index.html'));
   });
 }
+
 // على Vercel لا تعمل express.static، والمسار / يصل إلى Express مباشرة،
 // لذا نوجّهه إلى ملف الواجهة الذي يخدمه Vercel من مجلد public.
 app.get('/', function (req, res) {
