@@ -33,6 +33,12 @@ function logoTopbar() {
   return '<span class="topbar-logo-badge" aria-hidden="true"><img src="' + escapeHtml(src) + '" alt=""></span>';
 }
 
+function logoSeal() {
+  const custom = Store.state.settings.logoData;
+  const src = custom || 'assets/img/logo-mark-white.svg';
+  return '<img class="report-seal-logo" src="' + escapeHtml(src) + '" alt="شعار مجمع البحوث الإسلامية">';
+}
+
 function previewLogo() {
   const custom = Store.state.settings.logoData;
   if (custom) return '<img src="' + escapeHtml(custom) + '" alt="الشعار الحالي">';
@@ -646,7 +652,7 @@ async function viewReports() {
       '<div class="row gap-1 wrap"><button class="btn btn-gold" data-action="print-report">' + icon('print', 16) + ' طباعة التقرير</button><button class="btn btn-outline" data-action="export-csv">' + icon('download', 16) + ' تصدير CSV</button></div>' +
     '</div>' +
     '<div class="report-shell">' +
-      '<div class="report-head"><div class="report-seal">م ب إ</div><div class="report-title"><h1>المركز الإعلامي لمجمع البحوث الإسلامية</h1><p>تقرير إنجاز الإدارات والجهات وأداء الأعضاء</p></div><div class="report-meta">تاريخ الإصدار<br><strong>' + fmtDate(todayISO()) + '</strong><br><span>سري — للاستخدام الداخلي</span></div></div>' +
+      '<div class="report-head"><div class="report-seal">' + logoSeal() + '</div><div class="report-title"><h1>المركز الإعلامي لمجمع البحوث الإسلامية</h1><p>تقرير إنجاز الإدارات والجهات وأداء الأعضاء</p></div><div class="report-meta">تاريخ الإصدار<br><strong>' + fmtDate(todayISO()) + '</strong><br><span>سري — للاستخدام الداخلي</span></div></div>' +
       '<div class="report-kpis">' +
         '<div class="report-kpi"><b>' + fmtNumber(stats.total) + '</b><span>إجمالي المهام</span></div>' +
         '<div class="report-kpi"><b>' + fmtNumber(stats.done) + '</b><span>المهام المكتملة</span></div>' +
