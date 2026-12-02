@@ -1830,7 +1830,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--emerald-
   font-weight: 800;
   font-family: var(--font-serif);
 }
-.report-seal-logo { width: 44px; height: 52px; object-fit: contain; }
+.report-seal-logo { width: 52px; height: 58px; object-fit: contain; filter: drop-shadow(0 0 0.6px rgba(247, 242, 226, 0.9)); }
 .report-title { flex: 1; }
 .report-title h1 { font-size: 20px; font-weight: 800; color: var(--emerald-900); }
 .report-title p { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
