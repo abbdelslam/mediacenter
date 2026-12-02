@@ -1,0 +1,70 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 380" role="img" aria-labelledby="logoTitle">
+  <title id="logoTitle">شعار مجمع البحوث الإسلامية</title>
+  <g fill="none" stroke="#f7f2e2" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke">
+    <text x="140" y="20" text-anchor="middle" font-family="'Amiri', 'Noto Naskh Arabic', 'Times New Roman', serif" font-size="12.5" fill="#f7f2e2" stroke="none" letter-spacing="1">الأزهر الشريف</text>
+
+    <path d="M56 310V142C56 92 88 55 140 33C192 55 224 92 224 142V310"/>
+    <path d="M65 310V144C65 98 95 63 140 43C185 63 215 98 215 144V310"/>
+    <path d="M56 310C88 319 192 319 224 310"/>
+    <path d="M65 310C94 318 186 318 215 310"/>
+    <path d="M140 22v9"/>
+    <path d="M140 26l5 8-5 8-5-8z"/>
+
+    <path d="M108 103v8"/>
+    <circle cx="108" cy="100" r="2.2"/>
+    <path d="M97 134C97 120 102 113 108 106C114 113 119 120 119 134Z"/>
+    <path d="M97 134h22"/>
+    <path d="M100 134v47M116 134v47"/>
+    <path d="M99 147h18M99 156h18"/>
+    <path d="M103 191v-10a5 5 0 0 1 10 0v10"/>
+    <path d="M96 181h24v6H96z"/>
+    <path d="M99 187v35M117 187v35"/>
+    <path d="M99 199h18M99 210h18"/>
+    <path d="M96 222h24v8H96z"/>
+
+    <path d="M172 103v8"/>
+    <circle cx="172" cy="100" r="2.2"/>
+    <path d="M161 134C161 120 166 113 172 106C178 113 183 120 183 134Z"/>
+    <path d="M161 134h22"/>
+    <path d="M164 134v47M180 134v47"/>
+    <path d="M163 147h18M163 156h18"/>
+    <path d="M167 191v-10a5 5 0 0 1 10 0v10"/>
+    <path d="M160 181h24v6h-24z"/>
+    <path d="M163 187v35M181 187v35"/>
+    <path d="M163 199h18M163 210h18"/>
+    <path d="M160 222h24v8h-24z"/>
+
+    <path d="M140 145l14 18h-28z"/>
+    <path d="M128 163h24v57h-24z"/>
+    <path d="M132 181v-9a4 4 0 0 1 8 0v9"/>
+    <path d="M132 198v-7a4 4 0 0 1 8 0v7"/>
+    <path d="M128 205h24"/>
+
+    <path d="M90 224h100M90 230h100M90 258h100"/>
+    <path d="M90 224v34M190 224v34"/>
+    <path d="M99 237h14v9H99zM121 237h14v9h-14zM143 237h14v9h-14zM165 237h14v9h-14z"/>
+    <path d="M99 250h14v6H99zM121 250h14v6h-14zM143 250h14v6h-14zM165 250h14v6h-14z"/>
+    <path d="M133 258v-6a7 7 0 0 1 14 0v6"/>
+
+    <path d="M92 284C92 262 112 250 140 248C168 250 188 262 188 284Z"/>
+    <path d="M140 250C132 259 124 270 122 284"/>
+    <path d="M140 250C136 260 131 271 130 284"/>
+    <path d="M140 250C140 261 140 273 140 284"/>
+    <path d="M140 250C144 260 149 271 150 284"/>
+    <path d="M140 250C148 259 156 270 158 284"/>
+    <path d="M88 284h104"/>
+    <circle cx="140" cy="245" r="2.4"/>
+
+    <text x="88" y="190" text-anchor="middle" font-family="'Amiri', 'Noto Naskh Arabic', serif" font-size="11" fill="#f7f2e2" stroke="none">٩٧٩</text>
+    <text x="192" y="190" text-anchor="middle" font-family="'Amiri', 'Noto Naskh Arabic', serif" font-size="11" fill="#f7f2e2" stroke="none">١٩٣١</text>
+
+    <defs>
+      <path id="azharArc" d="M76 300 Q140 318 204 300"/>
+    </defs>
+    <text font-family="Georgia, 'Times New Roman', serif" font-size="7.4" letter-spacing="2.1" fill="#f7f2e2" stroke="none">
+      <textPath href="#azharArc" startOffset="50%" text-anchor="middle">AL AZHAR AL SHARIF</textPath>
+    </text>
+  </g>
+
+  <text x="140" y="358" text-anchor="middle" font-family="'Amiri', 'Noto Naskh Arabic', 'Times New Roman', serif" font-weight="700" font-size="31" fill="#f7f2e2">مجمع البحوث الإسلامية</text>
+</svg>

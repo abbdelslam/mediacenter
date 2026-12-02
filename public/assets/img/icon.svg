@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="appIconTitle">
+  <title id="appIconTitle">المركز الإعلامي لمجمع البحوث الإسلامية</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b4636"/>
+      <stop offset="1" stop-color="#05261d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="26" y="26" width="460" height="460" rx="92" fill="none" stroke="#c2a05a" stroke-width="3" opacity=".85"/>
+  <g transform="translate(116,100) scale(1)" fill="none" stroke="#fbf7ea" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M56 310V142C56 92 88 55 140 33C192 55 224 92 224 142V310"/>
+    <path d="M66 310V144C66 98 96 64 140 44C184 64 214 98 214 144V310"/>
+    <path d="M56 310C88 319 192 319 224 310"/>
+    <path d="M140 22v9"/>
+    <path d="M140 26l6 9-6 9-6-9z"/>
+    <path d="M108 103v8"/><circle cx="108" cy="100" r="3"/>
+    <path d="M97 134C97 120 102 113 108 106C114 113 119 120 119 134Z"/>
+    <path d="M97 134h22M100 134v47M116 134v47M96 181h24v6H96zM99 187v35M117 187v35M96 222h24v8H96z"/>
+    <path d="M172 103v8"/><circle cx="172" cy="100" r="3"/>
+    <path d="M161 134C161 120 166 113 172 106C178 113 183 120 183 134Z"/>
+    <path d="M161 134h22M164 134v47M180 134v47M160 181h24v6h-24zM163 187v35M181 187v35M160 222h24v8h-24z"/>
+    <path d="M140 145l14 18h-28zM128 163h24v57h-24zM132 181v-9a4 4 0 0 1 8 0v9M132 198v-7a4 4 0 0 1 8 0v7"/>
+    <path d="M90 224h100M90 230h100M90 258h100M90 224v34M190 224v34"/>
+    <path d="M99 237h14v9H99zM121 237h14v9h-14zM143 237h14v9h-14zM165 237h14v9h-14z"/>
+    <path d="M99 250h14v6H99zM121 250h14v6h-14zM143 250h14v6h-14zM165 250h14v6h-14z"/>
+    <path d="M133 258v-6a7 7 0 0 1 14 0v6"/>
+    <path d="M92 284C92 262 112 250 140 248C168 250 188 262 188 284Z"/>
+    <path d="M140 250C132 259 124 270 122 284M140 250C136 260 131 271 130 284M140 250C140 261 140 273 140 284M140 250C144 260 149 271 150 284M140 250C148 259 156 270 158 284"/>
+    <path d="M88 284h104"/><circle cx="140" cy="245" r="3"/>
+  </g>
+  <text x="256" y="452" text-anchor="middle" font-family="'Amiri','Noto Naskh Arabic',serif" font-size="34" fill="#e9d7a8" font-weight="700">مجمع البحوث الإسلامية</text>
+</svg>

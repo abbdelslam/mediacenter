@@ -1,0 +1,43 @@
+{
+  "name": "المركز الإعلامي لمجمع البحوث الإسلامية",
+  "short_name": "المركز الإعلامي",
+  "description": "منظومة إدارة التكليفات ومتابعة إنجاز أعضاء المركز الإعلامي لمجمع البحوث الإسلامية.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "portrait-primary",
+  "background_color": "#f7f4ec",
+  "theme_color": "#062f24",
+  "categories": ["productivity", "business"],
+  "icons": [
+    {
+      "src": "assets/img/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/img/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "لوحة القيادة",
+      "short_name": "لوحة القيادة",
+      "url": "./#/dashboard",
+      "icons": [{ "src": "assets/img/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "المهام والتكليفات",
+      "short_name": "المهام",
+      "url": "./#/tasks",
+      "icons": [{ "src": "assets/img/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}

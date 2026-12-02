@@ -1,0 +1,36 @@
+{
+  "name": "media-center",
+  "version": "1.2.0",
+  "description": "نظام إدارة مهام المركز الإعلامي لمجمع البحوث الإسلامية - PWA + API + MongoDB Atlas",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "dev": "node --watch index.js",
+    "start": "node index.js",
+    "seed": "node server/seed.js",
+    "seed:force": "node server/seed.js --force"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "express-async-handler": "^1.2.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.0.3"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "keywords": [
+    "media-center",
+    "pwa",
+    "task-management",
+    "arabic",
+    "rtl",
+    "mongodb",
+    "vercel"
+  ],
+  "author": "Media Center - Al-Azhar Islamic Research Academy",
+  "license": "MIT"
+}
