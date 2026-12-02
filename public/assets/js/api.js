@@ -214,6 +214,14 @@ async function clearTasks() {
   return request('/admin/clear-tasks', { method: 'POST' });
 }
 
+async function getPresence() {
+  return request('/presence');
+}
+
+async function getActiveUsers() {
+  return request('/presence/active');
+}
+
 window.API = {
   setToken: setToken,
   getToken: getToken,
