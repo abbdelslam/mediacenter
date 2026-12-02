@@ -102,13 +102,22 @@ async function seedDatabase(options) {
     userIds[user.username] = created._id;
   }
 
-  await Entity.insertMany(seed.ENTITIES);
-  await Settings.create(seed.SETTINGS);
+  if ((await Entity.countDocuments()) === 0) {
+    await Entity.insertMany(seed.ENTITIES);
+  }
+
+  await Settings.findOneAndUpdate(
+    { key: 'main' },
+    { $setOnInsert: { centerName: seed.SETTINGS.centerName, logoData: seed.SETTINGS.logoData } },
+    { upsert: true, setDefaultsOnInsert: true }
+  );
 
   const tasks = seed.TASKS.map(function (item, index) {
     return buildTask(item, index, userIds);
   });
-  await Task.insertMany(tasks);
+  if ((await Task.countDocuments()) === 0) {
+    await Task.insertMany(tasks);
+  }
 
   return {
     skipped: false,
