@@ -43,12 +43,13 @@ media_center/
 │           ├── utils.js        # أدوات مساعدة
 │           └── views.js        # الواجهات
 ├── server/
-│   ├── seed.js                 # إنشاء البيانات الأولية
+│   ├── seed.js                 # سكربت إنشاء البيانات الأولية
+│   ├── seedRunner.js           # منطق التهيئة المشترك (seed + /api/setup)
 │   ├── seedData.js             # الحسابات والجهات والمهام التجريبية
 │   ├── config/db.js
 │   ├── middleware/{auth,error}.js
 │   ├── models/{User,Task,Entity,Settings}.js
-│   └── routes/{auth,users,tasks,entities,settings,admin}.js
+│   └── routes/{auth,users,tasks,entities,settings,admin,setup}.js
 ├── .env.example
 ├── vercel.json
 └── package.json
@@ -260,6 +261,7 @@ git push -u origin main
 | `/api/settings` | GET/PUT | الهوية والشعار | عام / قيادة |
 | `/api/admin/export` | GET | نسخة احتياطية JSON | قيادة |
 | `/api/admin/reset` | POST | إعادة البيانات التجريبية | قيادة |
+| `/api/setup` | POST | تهيئة أولى (تعمل فقط قبل وجود أي مستخدم) | عام |
 
 ---
 
@@ -272,6 +274,7 @@ git push -u origin main
 - فعّل النسخ الاحتياطي الدوري في MongoDB Atlas قبل الاستخدام الفعلي.
 - التطبيق لا يعمل بالكامل دون اتصال لأن البيانات تأتي من الخادم؛ PWA يخزّن هيكل الواجهة فقط.
 - بعد أول نشر، غيّر كلمات مرور الحسابات التجريبية أو أنشئ حسابات جديدة واحذف التجريبية.
+- مسار `POST /api/setup` يعمل فقط عندما لا يوجد أي مستخدم، ثم يعيد `409` نهائياً. لتعطيله كلياً بعد التهيئة أضف متغير البيئة `SETUP_KEY` وأرسله في الترويسة `x-setup-key`.
 
 ---
 

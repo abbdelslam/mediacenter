@@ -43,6 +43,7 @@ app.use('/api/tasks', require('./server/routes/tasks'));
 app.use('/api/entities', require('./server/routes/entities'));
 app.use('/api/settings', require('./server/routes/settings'));
 app.use('/api/admin', require('./server/routes/admin'));
+app.use('/api/setup', require('./server/routes/setup'));
 
 // خدمة الواجهة محلياً. على Vercel تُخدم ملفات public/ تلقائياً عبر الشبكة،
 // لذلك لا نستخدم express.static هناك (Vercel يتجاهلها).
