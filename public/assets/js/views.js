@@ -8,6 +8,8 @@ const ViewState = {
   profileFor: null,
   profileEntity: 'all',
   profileStatus: 'all',
+  reportPeriod: 'all',
+  memberReportPeriod: 'all',
   taskFilters: { q: '', entity: 'all', status: 'all', member: 'all', priority: 'all' }
 };
 
@@ -326,19 +328,34 @@ function taskCard(task, opts) {
 }
 
 function sortTasks(tasks) {
+  // المهام غير المكتملة أولاً (الأحدث أولاً)، ثم المهام المكتملة في خانة منفصلة (الأحدث إنجازاً أولاً)
   return tasks.slice().sort(function (a, b) {
     if ((a.status === 'done') !== (b.status === 'done')) return a.status === 'done' ? 1 : -1;
     if (a.status === 'done') return new Date(b.completedAt || b.updatedAt) - new Date(a.completedAt || a.updatedAt);
-    const overdueA = isOverdue(a), overdueB = isOverdue(b);
-    if (overdueA !== overdueB) return overdueA ? -1 : 1;
-    return parseISO(a.dueDate) - parseISO(b.dueDate);
+    return taskCreatedAt(b) - taskCreatedAt(a) || (parseISO(a.dueDate) - parseISO(b.dueDate));
   });
+}
+
+function taskCreatedAt(task) {
+  const d = new Date(task.createdAt || task.assignedAt || 0);
+  return isNaN(d.getTime()) ? 0 : d.getTime();
+}
+
+function splitTasks(tasks) {
+  const pending = [];
+  const completed = [];
+  tasks.forEach(function (t) { (t.status === 'done' ? completed : pending).push(t); });
+  pending.sort(function (a, b) { return taskCreatedAt(b) - taskCreatedAt(a) || (parseISO(a.dueDate) - parseISO(b.dueDate)); });
+  completed.sort(function (a, b) { return new Date(b.completedAt || b.updatedAt || 0) - new Date(a.completedAt || a.updatedAt || 0); });
+  return { pending: pending, completed: completed };
 }
 
 async function viewProfile(viewer, target) {
   const isSelf = viewer.id === target.id;
   const leaderViewer = isLeader(viewer);
-  const canEdit = leaderViewer;
+  const canEdit = isSupervisor(viewer);
+  const canAssign = leaderViewer;
+  const canAddSelf = !leaderViewer;
 
   if (ViewState.profileFor !== target.id) {
     ViewState.profileFor = target.id;
@@ -371,7 +388,9 @@ async function viewProfile(viewer, target) {
     '<div class="profile-hero-actions">' +
       (leaderViewer && !isSelf ? '<a class="btn btn-sm btn-outline-gold" href="#/members">' + icon('arrowRight', 15) + ' دليل الأعضاء</a>' : '') +
       (leaderViewer && !isSelf ? '<button class="btn btn-gold" data-action="open-assign" data-assignee="' + target.id + '">' + icon('plus', 17) + ' تكليف مهمة</button>' : '') +
+      (isSelf && !leaderViewer ? '<button class="btn btn-gold" data-action="open-assign">' + icon('plus', 17) + ' إضافة مهمة جديدة</button>' : '') +
       (isSelf ? '<a class="btn btn-sm btn-outline-gold" href="#/settings">' + icon('settings', 15) + ' إعدادات الحساب</a>' : '') +
+      '<a class="btn btn-sm btn-outline-gold" href="#/member-report/' + target.id + '" title="تقرير إنجاز قابل للطباعة">' + icon('print', 15) + ' تقرير الإنجاز</a>' +
     '</div>' +
   '</section>';
 
@@ -415,13 +434,28 @@ async function viewProfile(viewer, target) {
   }).join('');
 
   const selectedEntity = activeEntity === 'all' ? null : getEntity(activeEntity);
-  const taskGrid = visibleTasks.length ? '<div class="task-grid">' + visibleTasks.map(function (task) {
-    return taskCard(task, { canUpdate: true, canEdit: leaderViewer && !isSelf });
-  }).join('') + '</div>' : emptyState(
-    activeStatus === 'all' ? 'لا توجد مهام في هذه الجهة' : 'لا توجد مهام بهذه الحالة',
-    leaderViewer && !isSelf ? 'يمكنك تكليف العضو بمهمة جديدة توجّه إلى هذه الجهة.' : 'ستظهر المهام هنا فور تكليفك بها من القيادة.',
-    'tasks'
-  );
+  const split = splitTasks(visibleTasks);
+  const renderGrid = function (list) {
+    return '<div class="task-grid">' + list.map(function (task) {
+      return taskCard(task, { canUpdate: true, canEdit: canEdit && !isSelf });
+    }).join('') + '</div>';
+  };
+  const emptyNote = activeStatus === 'all' ? 'لا توجد مهام في هذه الجهة' : 'لا توجد مهام بهذه الحالة';
+  let taskGrid = '';
+  if (!visibleTasks.length) {
+    taskGrid = emptyState(
+      emptyNote,
+      leaderViewer && !isSelf ? 'يمكنك تكليف العضو بمهمة جديدة توجّه إلى هذه الجهة.' : 'ستظهر المهام هنا فور تكليفك بها.',
+      'tasks'
+    );
+  } else {
+    if (split.pending.length) {
+      taskGrid += '<div class="task-subhead"><span class="dot pending"></span>المهام غير المكتملة <span class="n">' + fmtNumber(split.pending.length) + '</span></div>' + renderGrid(split.pending);
+    }
+    if (split.completed.length) {
+      taskGrid += '<div class="task-subhead completed"><span class="dot done"></span>المهام المكتملة <span class="n">' + fmtNumber(split.completed.length) + '</span></div>' + renderGrid(split.completed);
+    }
+  }
 
   const taskSection = '<section class="card task-list-card">' +
     '<div class="task-list-head">' +
@@ -491,6 +525,18 @@ function taskTable(tasks, opts) {
   '</table></div>';
 }
 
+function taskTableSections(tasks, opts) {
+  const split = splitTasks(tasks);
+  if (!tasks.length) return taskTable(tasks, opts);
+  let out = '';
+  if (split.pending.length) {
+    out += '<div class="task-subhead"><span class="dot pending"></span>المهام غير المكتملة <span class="n">' + fmtNumber(split.pending.length) + '</span></div>' + taskTable(split.pending, opts);
+  }
+  if (split.completed.length) {
+    out += '<div class="task-subhead completed"><span class="dot done"></span>المهام المكتملة <span class="n">' + fmtNumber(split.completed.length) + '</span></div>' + taskTable(split.completed, opts);
+  }
+  return out;
+}
 async function viewTasks(user) {
   const filtered = filterTasks();
   const members = await Store.members();
@@ -532,7 +578,7 @@ async function viewTasks(user) {
     '</div>' +
     '<div class="card table-card">' +
       '<div class="table-toolbar"><div><h3>سجل التكليفات</h3><p>إجمالي ' + fmtNumber(Store.allTasks().length) + ' مهمة في النظام</p></div><span class="count">عرض ' + fmtNumber(filtered.length) + ' مهمة</span></div>' +
-      taskTable(filtered, { canManage: isLeader(user) }) +
+      taskTableSections(filtered, { canManage: isSupervisor(user) }) +
     '</div>' +
   '</div>';
 }
@@ -559,12 +605,13 @@ function memberCard(member) {
     '<div class="member-card-progress"><div class="top"><span>مؤشر الإنجاز</span><b>' + fmtPercent(stats.percent) + '</b></div>' + progressBar(stats.percent, stats.percent >= 70 ? 'emerald' : 'gold', 'sm') + '</div>' +
     '<div class="member-card-foot">' +
       '<a class="btn btn-outline btn-sm" href="#/members/' + member.id + '">' + icon('eye', 14) + ' الملف الشخصي</a>' +
+      '<a class="btn btn-ghost btn-sm btn-icon" href="#/member-report/' + member.id + '" title="تقرير الإنجاز" aria-label="تقرير الإنجاز">' + icon('print', 14) + '</a>' +
       '<button class="btn btn-gold btn-sm" data-action="open-assign" data-assignee="' + member.id + '" title="تكليف مهمة">' + icon('plus', 14) + ' تكليف</button>' +
     '</div>' +
   '</article>';
 }
 
-async function viewMembers() {
+async function viewMembers(viewer) {
   const active = await Store.members();
   const inactive = (await Store.members(false)).filter(function (m) { return !m.active; });
   let avg = 0;
@@ -579,7 +626,7 @@ async function viewMembers() {
   return '<div class="view-enter">' +
     '<div class="section-head" style="margin-top:0">' +
       '<div><h2>' + icon('users', 20) + ' أعضاء المركز الإعلامي</h2><p>دليل الأعضاء ومؤشرات إنجازهم، مع إمكانية التكليف المباشر.</p></div>' +
-      '<button class="btn btn-gold" data-action="open-member">' + icon('userPlus', 17) + ' إضافة عضو</button>' +
+      (viewer && isSupervisor(viewer) ? '<button class="btn btn-gold" data-action="open-member">' + icon('userPlus', 17) + ' إضافة عضو</button>' : '') +
     '</div>' +
     '<div class="stat-grid" style="margin-bottom:16px">' +
       '<div class="stat-card tone-emerald"><span class="stat-icon">' + icon('users', 21) + '</span><div class="stat-body"><div class="stat-value">' + fmtNumber(active.length) + '</div><div class="stat-label">أعضاء نشطون</div></div></div>' +
@@ -588,20 +635,114 @@ async function viewMembers() {
       '<div class="stat-card tone-danger"><span class="stat-icon">' + icon('power', 21) + '</span><div class="stat-body"><div class="stat-value">' + fmtNumber(inactive.length) + '</div><div class="stat-label">حسابات موقوفة</div></div></div>' +
     '</div>' +
     '<div class="cards-grid">' + active.map(memberCard).join('') + inactive.map(memberCard).join('') + '</div>' +
+    (viewer && isSupervisor(viewer) ? leadershipSection() : '') +
     (active.length + inactive.length === 0 ? emptyState('لا يوجد أعضاء', 'أضف أول عضو إلى المركز الإعلامي.', 'users') : '') +
   '</div>';
 }
 
 /* ============================================================
+   فريق القيادة تحت إشراف مشرف التقنية
+   ============================================================ */
+function leadershipSection() {
+  const list = Store.leaders();
+  if (!list.length) return '';
+  const cards = list.map(function (l) {
+    return '<article class="member-card">' +
+      '<div class="member-card-head">' + avatar(l, 'lg') +
+        '<div class="member-card-id"><h3>' + escapeHtml(l.name) + '</h3><p>' + escapeHtml(roleInfo(l).label) + '</p></div>' +
+      '</div>' +
+      '<div class="member-card-foot">' +
+        '<a class="btn btn-outline btn-sm" href="#/members/' + l.id + '">' + icon('eye', 14) + ' الملف الشخصي</a>' +
+        '<button class="btn btn-gold btn-sm" data-action="edit-member" data-member-id="' + l.id + '" title="تعديل">' + icon('edit', 14) + ' تعديل</button>' +
+      '</div>' +
+    '</article>';
+  }).join('');
+  return '<div class="entity-tabs-head" style="margin-top:24px"><h2>' + icon('shield', 18) + ' فريق القيادة (تحت إشرافك)</h2><div></div></div><div class="cards-grid">' + cards + '</div>';
+}
+
+/* ============================================================
+   فترات التقارير الزمنية
+   ============================================================ */
+const REPORT_PERIODS = [
+  { id: 'month', label: 'شهرية', months: 1 },
+  { id: 'quarter', label: '3 شهور', months: 3 },
+  { id: 'half', label: '6 شهور', months: 6 },
+  { id: 'year', label: 'سنوية', months: 12 }
+];
+
+function periodRange(periodId, base) {
+  const now = base ? new Date(base) : new Date();
+  const period = REPORT_PERIODS.filter(function (p) { return p.id === periodId; })[0];
+  if (!period) return null;
+  const start = new Date(now.getTime());
+  start.setMonth(start.getMonth() - period.months);
+  start.setHours(0, 0, 0, 0);
+  return { start: start.getTime(), end: now.getTime() + 86400000, label: period.label };
+}
+
+function taskInPeriod(task, range) {
+  if (!range) return true;
+  const dates = [task.completedAt, task.assignedAt, task.createdAt, task.updatedAt];
+  for (let i = 0; i < dates.length; i++) {
+    if (!dates[i]) continue;
+    const t = new Date(dates[i]).getTime();
+    if (isNaN(t)) continue;
+    if (t >= range.start && t <= range.end) return true;
+  }
+  return false;
+}
+
+function filterByPeriod(tasks, periodId) {
+  const range = periodRange(periodId);
+  if (!range) return tasks.slice();
+  return tasks.filter(function (t) { return taskInPeriod(t, range); });
+}
+
+function periodLabel(periodId) {
+  const p = REPORT_PERIODS.filter(function (x) { return x.id === periodId; })[0];
+  return p ? p.label : 'كل الفترات';
+}
+/* ============================================================
    التقارير
    ============================================================ */
 
+function signaturesBlock(leaders) {
+  const sigRoles = [
+    { role: 'supervisor', label: 'مشرف الموقع' },
+    { role: 'director', label: 'مدير المركز الإعلامي' },
+    { role: 'secretary', label: 'الأمين العام' }
+  ];
+  return sigRoles.map(function (s) {
+    const leader = (leaders || []).filter(function (l) { return l.role === s.role; })[0];
+    return '<div class="signature"><div class="line"></div><b>' + escapeHtml(leader ? leader.name : '') + '</b><span>' + escapeHtml(s.label) + '</span></div>';
+  }).join('');
+}
+
+function reportPeriodBar(periodId, actionName) {
+  const buttons = [{ id: 'all', label: 'كل الفترات' }].concat(REPORT_PERIODS).map(function (p) {
+    return '<button type="button" class="filter-chip ' + (periodId === p.id ? 'is-active' : '') + '" data-action="' + actionName + '" data-period="' + p.id + '">' + p.label + '</button>';
+  }).join('');
+  return '<div class="task-toolbar no-print" style="margin-bottom:14px"><span class="muted" style="font-size:11px;margin-inline-end:8px">الفترة الزمنية:</span>' + buttons + '</div>';
+}
+
+function periodNote(periodId) {
+  if (periodId === 'all') return 'إجمالي كل المهام';
+  const range = periodRange(periodId);
+  return 'الفترة الزمنية: ' + periodLabel(periodId) + ' (' + fmtDate(new Date(range.start).toISOString()) + ' — ' + fmtDate(todayISO()) + ')';
+}
+
 async function viewReports() {
-  const stats = await Store.overallStats();
-  const breakdown = await Store.entityBreakdown();
-  const performance = await Store.memberPerformance();
+  const period = ViewState.reportPeriod || 'all';
   const allTasks = await Store.allTasks();
-  const completed = allTasks.filter(function (t) { return t.status === 'done'; })
+  const tasks = filterByPeriod(allTasks, period);
+  const stats = Store.summarize(tasks);
+  const breakdown = Store.entityBreakdown(tasks);
+  const membersList = Store.members();
+  const performance = membersList.map(function (user) {
+    const userTasks = tasks.filter(function (t) { return t.assigneeId === user.id; });
+    return Object.assign({ user: user, tasks: userTasks }, Store.summarize(userTasks));
+  }).sort(function (a, b) { return b.percent - a.percent || b.done - a.done; });
+  const completed = tasks.filter(function (t) { return t.status === 'done'; })
     .sort(function (a, b) { return new Date(b.completedAt || b.updatedAt) - new Date(a.completedAt || a.updatedAt); })
     .slice(0, 10);
   const leaders = await Store.leaders();
@@ -628,6 +769,7 @@ async function viewReports() {
       '<td>' + fmtNumber(p.inprogress) + '</td>' +
       '<td>' + fmtNumber(p.overdue) + '</td>' +
       '<td><strong>' + fmtPercent(p.percent) + '</strong></td>' +
+      '<td class="no-print"><a class="btn btn-ghost btn-sm" href="#/member-report/' + p.user.id + '">' + icon('print', 12) + ' تقرير</a></td>' +
     '</tr>';
   }).join('');
 
@@ -642,17 +784,17 @@ async function viewReports() {
     '</tr>';
   }).join('');
 
-  const signatures = leaders.slice(0, 3).map(function (leader) {
-    return '<div class="signature"><div class="line"></div><b>' + escapeHtml(leader.name) + '</b><span>' + escapeHtml(roleInfo(leader).label) + '</span></div>';
-  }).join('');
+  const signatures = signaturesBlock(leaders);
 
   return '<div class="view-enter">' +
     '<div class="section-head no-print" style="margin-top:0">' +
       '<div><h2>' + icon('print', 20) + ' التقرير الإحصائي الشامل</h2><p>ملخص تنفيذي لإنجاز الإدارات والجهات وأداء أعضاء المركز الإعلامي.</p></div>' +
       '<div class="row gap-1 wrap"><button class="btn btn-gold" data-action="print-report">' + icon('print', 16) + ' طباعة التقرير</button><button class="btn btn-outline" data-action="export-csv">' + icon('download', 16) + ' تصدير CSV</button></div>' +
     '</div>' +
-    '<div class="report-shell">' +
-      '<div class="report-head"><div class="report-seal">' + logoSeal() + '</div><div class="report-title"><h1>المركز الإعلامي لمجمع البحوث الإسلامية</h1><p>تقرير إنجاز الإدارات والجهات وأداء الأعضاء</p></div><div class="report-meta">تاريخ الإصدار<br><strong>' + fmtDate(todayISO()) + '</strong><br><span>سري — للاستخدام الداخلي</span></div></div>' +
+    reportPeriodBar(period, 'report-period') +
+    '<div class="report-shell report-one-page">' +
+      '<div class="report-head"><div class="report-seal">' + logoSeal() + '</div><div class="report-title"><h1>المركز الإعلامي لمجمع البحوث الإسلامية</h1><p>تقرير إنجاز الإدارات والجهات وأداء الأعضاء — ' + escapeHtml(periodLabel(period)) + '</p></div><div class="report-meta">تاريخ الإصدار<br><strong>' + fmtDate(todayISO()) + '</strong><br><span>سري — للاستخدام الداخلي</span></div></div>' +
+      '<div class="report-period-note">' + escapeHtml(periodNote(period)) + '</div>' +
       '<div class="report-kpis">' +
         '<div class="report-kpi"><b>' + fmtNumber(stats.total) + '</b><span>إجمالي المهام</span></div>' +
         '<div class="report-kpi"><b>' + fmtNumber(stats.done) + '</b><span>المهام المكتملة</span></div>' +
@@ -660,14 +802,13 @@ async function viewReports() {
         '<div class="report-kpi"><b>' + fmtPercent(stats.percent) + '</b><span>نسبة الإنجاز العام</span></div>' +
       '</div>' +
       '<div class="report-section"><h2>إنجاز الإدارات والجهات</h2><table class="report-table"><thead><tr><th>الإدارة / الجهة</th><th>الإجمالي</th><th>منجزة</th><th>قيد التنفيذ</th><th>جديدة</th><th>متأخرة</th><th>النسبة</th></tr></thead><tbody>' + entityRows + '</tbody><tfoot><tr><td>الإجمالي العام</td><td>' + fmtNumber(stats.total) + '</td><td>' + fmtNumber(stats.done) + '</td><td>' + fmtNumber(stats.inprogress) + '</td><td>' + fmtNumber(stats.new) + '</td><td>' + fmtNumber(stats.overdue) + '</td><td>' + fmtPercent(stats.percent) + '</td></tr></tfoot></table></div>' +
-      '<div class="report-section"><h2>أداء أعضاء المركز الإعلامي</h2><table class="report-table"><thead><tr><th>العضو</th><th>التخصص</th><th>الإجمالي</th><th>منجزة</th><th>قيد التنفيذ</th><th>متأخرة</th><th>نسبة الإنجاز</th></tr></thead><tbody>' + memberRows + '</tbody></table></div>' +
+      '<div class="report-section"><h2>أداء أعضاء المركز الإعلامي</h2><table class="report-table"><thead><tr><th>العضو</th><th>التخصص</th><th>الإجمالي</th><th>منجزة</th><th>قيد التنفيذ</th><th>متأخرة</th><th>نسبة الإنجاز</th><th class="no-print"></th></tr></thead><tbody>' + memberRows + '</tbody></table></div>' +
       '<div class="report-section"><h2>أحدث المهام المكتملة</h2><table class="report-table"><thead><tr><th>المهمة</th><th>الجهة</th><th>العضو</th><th>تاريخ الإنجاز</th></tr></thead><tbody>' + completedRows + '</tbody></table></div>' +
       '<div class="report-signatures">' + signatures + '</div>' +
       '<div class="report-meta" style="margin-top:20px;text-align:center">أُصدر هذا التقرير آلياً من منظومة المركز الإعلامي — ' + fmtDateTime(new Date().toISOString()) + '</div>' +
     '</div>' +
   '</div>';
 }
-
 /* ============================================================
    الإعدادات
    ============================================================ */
@@ -707,16 +848,62 @@ function settingsAccount(user) {
         '<div class="info-row"><span class="k">التخصص</span><span class="v">' + escapeHtml(sp ? sp.name : '—') + '</span></div>' +
         '<div class="info-row"><span class="k">تاريخ الانضمام</span><span class="v">' + fmtDate(user.createdAt) + '</span></div>' +
       '</div>' +
-      '<div class="settings-block">' +
-        '<h4>' + icon('key', 15) + ' تغيير كلمة المرور</h4>' +
-        '<form data-form="password" class="stack gap-1">' +
-          '<input type="password" name="current" placeholder="كلمة المرور الحالية" autocomplete="current-password" required>' +
-          '<input type="password" name="next" placeholder="كلمة المرور الجديدة (٦ أحرف على الأقل)" autocomplete="new-password" minlength="6" required>' +
-          '<input type="password" name="confirm" placeholder="تأكيد كلمة المرور الجديدة" autocomplete="new-password" minlength="6" required>' +
-          '<button class="btn btn-sm" type="submit" style="width:fit-content">' + icon('save', 14) + ' تحديث كلمة المرور</button>' +
-        '</form>' +
-      '</div>' +
+      (canChangePassword(user)
+        ? '<div class="settings-block">' +
+          '<h4>' + icon('key', 15) + ' تغيير كلمة المرور</h4>' +
+          '<form data-form="password" class="stack gap-1">' +
+            '<input type="password" name="current" placeholder="كلمة المرور الحالية" autocomplete="current-password" required>' +
+            '<input type="password" name="next" placeholder="كلمة المرور الجديدة (٦ أحرف على الأقل)" autocomplete="new-password" minlength="6" required>' +
+            '<input type="password" name="confirm" placeholder="تأكيد كلمة المرور الجديدة" autocomplete="new-password" minlength="6" required>' +
+            '<button class="btn btn-sm" type="submit" style="width:fit-content">' + icon('save', 14) + ' تحديث كلمة المرور</button>' +
+          '</form>' +
+        '</div>'
+        : '<div class="form-hint" style="margin-top:12px">' + icon('shield', 14) + ' تغيير كلمة المرور لحسابك يخضع لسيطرة مشرف التقنية.</div>') +
     '</div>' +
+  '</section>';
+}
+
+function canChangePassword(user) {
+  if (!user) return false;
+  if (isSupervisor(user)) return true;
+  return user.role === 'member';
+}
+
+function settingsReadonlyIdentity() {
+  const settings = Store.state.settings;
+  return '<section class="card settings-card">' +
+    '<div class="card-head"><div><h3>' + icon('image', 18) + ' الهوية والشعار</h3><div class="sub">الشعار والاسم المعروض (للعرض فقط)</div></div></div>' +
+    '<div class="settings-body">' +
+      '<div class="logo-preview">' + previewLogo() + '</div>' +
+      '<div class="info-list">' +
+        '<div class="info-row"><span class="k">اسم المركز</span><span class="v">' + escapeHtml(settings.centerName || APP_META.name) + '</span></div>' +
+      '</div>' +
+      '<div class="form-hint" style="margin-top:8px">التعديل على الهوية والشعار لمشرف التقنية فقط.</div>' +
+    '</div>' +
+  '</section>';
+}
+
+async function settingsMembersReadonly() {
+  const members = await Store.members(false);
+  const tasksPromises = members.map(function (m) { return Store.tasksFor(m.id); });
+  const allMemberTasks = await Promise.all(tasksPromises);
+  const rows = members.map(function (m, i) {
+    const sp = getSpecialty(m.specialty);
+    const stats = Store.summarize(allMemberTasks[i]);
+    return '<tr>' +
+      '<td><div class="cell-person">' + avatar(m, 'sm') + '<div><strong>' + escapeHtml(m.name) + '</strong><span>' + escapeHtml(m.username) + '</span></div></div></td>' +
+      '<td>' + escapeHtml(sp ? sp.name : '—') + '</td>' +
+      '<td>' + fmtNumber(stats.total) + ' مهمة</td>' +
+      '<td><div class="progress-mini">' + progressBar(stats.percent, 'emerald', 'sm') + '<b>' + fmtPercent(stats.percent) + '</b></div></td>' +
+      '<td>' + (m.active ? '<span class="badge badge-status status-done">نشط</span>' : '<span class="badge badge-status status-new">موقوف</span>') + '</td>' +
+      '<td><a class="btn btn-outline btn-sm" href="#/members/' + m.id + '">' + icon('eye', 13) + ' الملف</a></td>' +
+    '</tr>';
+  }).join('');
+
+  return '<section class="card settings-card">' +
+    '<div class="card-head"><div><h3>' + icon('users', 18) + ' أعضاء المركز</h3><div class="sub">متابعة فقط — التعديل والباسوردات لمشرف التقنية</div></div></div>' +
+    '<div class="table-scroll"><table class="data-table" style="min-width:680px"><thead><tr><th>العضو</th><th>التخصص</th><th>المهام</th><th>الإنجاز</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="table-footer"><span>الإجمالي ' + fmtNumber(members.length) + '</span></div>' +
   '</section>';
 }
 
@@ -750,7 +937,7 @@ async function settingsMembers() {
 }
 
 async function settingsBackup(user) {
-  const isLeaderUser = isLeader(user);
+  const isLeaderUser = isSupervisor(user);
   const membersCount = Store.members(false).length;
   const tasksCount = Store.allTasks().length;
   return '<section class="card settings-card">' +
@@ -764,6 +951,7 @@ async function settingsBackup(user) {
       '<div class="backup-actions">' +
         (isLeaderUser ? '<button class="backup-action" data-action="export-json">' + icon('download', 17) + '<span><strong>تنزيل نسخة احتياطية</strong><span>ملف JSON يشمل المهام والأعضاء والجهات والإعدادات</span></span></button>' : '') +
         (isLeaderUser ? '<button class="backup-action danger" data-action="reset-data">' + icon('refresh', 17) + '<span><strong>إعادة تعيين بيانات المهام</strong><span>حذف المهام الحالية والعودة للبيانات التجريبية مع الحفاظ على الحسابات</span></span></button>' : '') +
+        (isLeaderUser ? '<button class="backup-action danger" data-action="clear-tasks">' + icon('trash', 17) + '<span><strong>حذف جميع المهام</strong><span>حذف كل المهام الحالية نهائياً للبدء من الصفر (لا يجوز حذف المهام إلا بمشرف التقنية)</span></span></button>' : '') +
         '<button class="backup-action" data-action="logout">' + icon('logout', 17) + '<span><strong>تسجيل الخروج</strong><span>إنهاء الجلسة الحالية على هذا الجهاز</span></span></button>' +
       '</div>' +
       '<div class="form-hint" style="margin-top:10px">لا تحتوي النسخة الاحتياطية على كلمات المرور. لاستعادة البيانات الكاملة استخدم نسخ MongoDB Atlas الاحتياطية.</div>' +
@@ -802,13 +990,19 @@ async function settingsAbout(user) {
 }
 
 async function viewSettings(user) {
-  if (isLeader(user)) {
+  const supervisor = isSupervisor(user);
+  const leaderView = isLeader(user);
+
+  if (leaderView) {
+    const identityBlock = supervisor ? await settingsIdentity() : settingsReadonlyIdentity();
+    const membersBlock = supervisor ? await settingsMembers() : await settingsMembersReadonly();
     return '<div class="view-enter">' +
-      '<div class="section-head" style="margin-top:0"><div><h2>' + icon('settings', 20) + ' إعدادات النظام</h2><p>إدارة الهوية والشعار والحسابات والنسخ الاحتياطي.</p></div></div>' +
+      '<div class="section-head" style="margin-top:0"><div><h2>' + icon('settings', 20) + ' إعدادات النظام</h2><p>' + (supervisor ? 'إدارة الهوية والشعار والحسابات والنسخ الاحتياطي.' : 'متابعة الأعضاء والحساب الشخصي — التعديل والباسوردات والصلاحيات تخضع لسيطرة مشرف التقنية.') + '</p></div></div>' +
+      (supervisor ? '' : '<div class="identity-note no-print" style="margin-bottom:14px">' + icon('shield', 15) + ' <span>صلاحياتك متابعة فقط. التعديل على التطبيق والأعضاء والباسوردات وتغيير الصلاحيات يخضع لمشرف التقنية.</span></div>') +
       '<div class="settings-grid">' +
-        await settingsIdentity() +
+        identityBlock +
         await settingsAccount(user) +
-        '<div class="span-2">' + await settingsMembers() + '</div>' +
+        '<div class="span-2">' + membersBlock + '</div>' +
         await settingsBackup(user) +
         await settingsAbout(user) +
       '</div>' +
@@ -820,6 +1014,87 @@ async function viewSettings(user) {
       await settingsAccount(user) +
       await settingsBackup(user) +
       '<div class="span-2">' + await settingsAbout(user) + '</div>' +
+    '</div>' +
+  '</div>';
+}
+/* ============================================================
+   تقرير الإنجاز الفردي للعضو (صفحة منفصلة قابلة للطباعة — ورقة A4 واحدة)
+   ============================================================ */
+async function viewMemberReport(viewer, target) {
+  const period = ViewState.memberReportPeriod || 'all';
+  const leaderViewer = isLeader(viewer);
+  const canPrint = viewer.id === target.id || leaderViewer;
+
+  const allTasks = await Store.tasksFor(target.id);
+  const tasks = filterByPeriod(allTasks, period);
+  const stats = Store.summarize(tasks);
+  const breakdown = Store.entityBreakdown(tasks).filter(function (r) { return r.total > 0; });
+  const completed = tasks.filter(function (t) { return t.status === 'done'; })
+    .sort(function (a, b) { return new Date(b.completedAt || b.updatedAt) - new Date(a.completedAt || a.updatedAt); });
+  const pending = tasks.filter(function (t) { return t.status !== 'done'; })
+    .sort(function (a, b) { return taskCreatedAt(b) - taskCreatedAt(a); });
+  const leaders = await Store.leaders();
+  const specialty = getSpecialty(target.specialty);
+
+  const entityRows = breakdown.map(function (row) {
+    return '<tr>' +
+      '<td>' + escapeHtml(row.entity.name) + '</td>' +
+      '<td>' + fmtNumber(row.total) + '</td>' +
+      '<td>' + fmtNumber(row.done) + '</td>' +
+      '<td>' + fmtNumber(row.inprogress) + '</td>' +
+      '<td>' + fmtNumber(row.overdue) + '</td>' +
+      '<td><strong>' + fmtPercent(row.percent) + '</strong></td>' +
+    '</tr>';
+  }).join('');
+
+  const taskRow = function (task) {
+    const entity = getEntity(task.entity);
+    return '<tr>' +
+      '<td>' + escapeHtml(clip(task.title, 60)) + '</td>' +
+      '<td>' + escapeHtml(entity ? entity.short : '') + '</td>' +
+      '<td>' + fmtDate(task.assignedAt, 'compact') + '</td>' +
+      '<td>' + fmtDate(task.dueDate, 'compact') + '</td>' +
+      '<td>' + statusBadge(task.status, task) + '</td>' +
+      '<td>' + fmtDate(task.completedAt || '', 'compact') + '</td>' +
+    '</tr>';
+  };
+
+  return '<div class="view-enter">' +
+    '<div class="section-head no-print" style="margin-top:0">' +
+      '<div><h2>' + icon('print', 20) + ' تقرير إنجاز ' + escapeHtml(firstName(target.name)) + '</h2><p>تقرير إنجاز فردي منفصل لكل عضو — قابل للطباعة على ورقة A4 واحدة.</p></div>' +
+      '<div class="row gap-1 wrap">' +
+        (canPrint ? '<button class="btn btn-gold" data-action="print-report">' + icon('print', 16) + ' طباعة التقرير</button>' : '') +
+        '<a class="btn btn-outline" href="#/members/' + target.id + '">' + icon('arrowRight', 16) + ' الملف الشخصي</a>' +
+      '</div>' +
+    '</div>' +
+    reportPeriodBar(period, 'member-report-period') +
+    '<div class="report-shell report-one-page member-report">' +
+      '<div class="report-head">' +
+        '<div class="report-seal">' + logoSeal() + '</div>' +
+        '<div class="report-title"><h1>تقرير إنجاز العضو</h1><p>المركز الإعلامي لمجمع البحوث الإسلامية</p></div>' +
+        '<div class="report-meta">تاريخ الإصدار<br><strong>' + fmtDate(todayISO()) + '</strong><br><span>سري — للاستخدام الداخلي</span></div>' +
+      '</div>' +
+      '<div class="member-report-id">' + avatar(target, 'lg') +
+        '<div><h2 style="margin:0">' + escapeHtml(target.name) + '</h2>' +
+        '<p class="muted" style="margin:3px 0 0;font-size:11px">' + escapeHtml(roleInfo(target).label) + (specialty ? ' • ' + escapeHtml(specialty.name) : '') + '</p>' +
+        '<p class="muted" style="margin:2px 0 0;font-size:10px">المستخدم: <code>' + escapeHtml(target.username) + '</code></p></div>' +
+      '</div>' +
+      '<div class="report-period-note">' + escapeHtml(periodNote(period)) + '</div>' +
+      '<div class="report-kpis">' +
+        '<div class="report-kpi"><b>' + fmtNumber(stats.total) + '</b><span>إجمالي المهام</span></div>' +
+        '<div class="report-kpi"><b>' + fmtNumber(stats.done) + '</b><span>مكتملة</span></div>' +
+        '<div class="report-kpi"><b>' + fmtNumber(stats.inprogress) + '</b><span>قيد التنفيذ</span></div>' +
+        '<div class="report-kpi"><b>' + fmtPercent(stats.percent) + '</b><span>نسبة الإنجاز</span></div>' +
+      '</div>' +
+      (breakdown.length ? '<div class="report-section"><h2>توزيع الإنجاز على الإدارات والجهات</h2><table class="report-table"><thead><tr><th>الإدارة / الجهة</th><th>الإجمالي</th><th>منجزة</th><th>قيد التنفيذ</th><th>متأخرة</th><th>النسبة</th></tr></thead><tbody>' + entityRows + '</tbody></table></div>' : '') +
+      '<div class="report-section"><h2>المهام غير المكتملة <span class="n" style="font-size:9px;color:var(--muted)">(' + fmtNumber(pending.length) + ')</span></h2><table class="report-table"><thead><tr><th>المهمة</th><th>الجهة</th><th>التكليف</th><th>الموعد النهائي</th><th>الحالة</th><th>الإنجاز</th></tr></thead><tbody>' +
+        (pending.length ? pending.map(taskRow).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted)">لا توجد مهام غير مكتملة</td></tr>') +
+      '</tbody></table></div>' +
+      '<div class="report-section"><h2>المهام المكتملة <span class="n" style="font-size:9px;color:var(--muted)">(' + fmtNumber(completed.length) + ')</span></h2><table class="report-table"><thead><tr><th>المهمة</th><th>الجهة</th><th>التكليف</th><th>الموعد النهائي</th><th>الحالة</th><th>الإنجاز</th></tr></thead><tbody>' +
+        (completed.length ? completed.map(taskRow).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted)">لا توجد مهام مكتملة</td></tr>') +
+      '</tbody></table></div>' +
+      '<div class="report-signatures">' + signaturesBlock(leaders) + '</div>' +
+      '<div class="report-meta" style="margin-top:18px;text-align:center">أُصدر هذا التقرير آلياً من منظومة المركز الإعلامي — ' + fmtDateTime(new Date().toISOString()) + '</div>' +
     '</div>' +
   '</div>';
 }

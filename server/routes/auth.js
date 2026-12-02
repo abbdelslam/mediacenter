@@ -2,7 +2,7 @@
 const asyncHandler = require('express-async-handler');
 const User = require('../models/User');
 const { generateToken } = require('../utils/token');
-const { protect, leader } = require('../middleware/auth');
+const { protect, supervisorOnly } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -19,11 +19,11 @@ function serializeUser(user) {
   };
 }
 
-// POST /api/auth/register — إنشاء عضو جديد (القيادة فقط)
+// POST /api/auth/register — إنشاء عضو جديد (مشرف التقنية فقط)
 router.post(
   '/register',
   protect,
-  leader,
+  supervisorOnly,
   asyncHandler(async (req, res) => {
     const { name, username, password, specialty, title } = req.body;
 
@@ -100,6 +100,11 @@ router.put('/password', protect, asyncHandler(async (req, res) => {
   }
 
   const user = await User.findById(req.user._id).select('+password');
+  if (user.role === 'secretary' || user.role === 'director') {
+    res.status(403);
+    throw new Error('تغيير كلمة المرور لحسابات القيادة يخضع لسيطرة مشرف التقنية.');
+  }
+
   const matches = await user.matchPassword(currentPassword);
   if (!matches) {
     res.status(400);
@@ -113,3 +118,5 @@ router.put('/password', protect, asyncHandler(async (req, res) => {
 }));
 
 module.exports = router;
+
+

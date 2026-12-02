@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 /* ============================================================
    عميل API — يتصل بخادم Express/MongoDB على نفس النطاق
@@ -210,6 +210,10 @@ async function resetData() {
   return request('/admin/reset', { method: 'POST' });
 }
 
+async function clearTasks() {
+  return request('/admin/clear-tasks', { method: 'POST' });
+}
+
 window.API = {
   setToken: setToken,
   getToken: getToken,
@@ -237,4 +241,5 @@ window.API = {
   updateSettings: updateSettings,
   exportData: exportData,
   resetData: resetData,
+  clearTasks: clearTasks,
 };

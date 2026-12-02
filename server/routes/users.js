@@ -2,7 +2,7 @@
 const asyncHandler = require('express-async-handler');
 const User = require('../models/User');
 const Task = require('../models/Task');
-const { protect, leader } = require('../middleware/auth');
+const { protect, leader, supervisorOnly } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -31,7 +31,7 @@ router.get('/:id', protect, leader, asyncHandler(async (req, res) => {
 }));
 
 // PUT /api/users/:id
-router.put('/:id', protect, leader, asyncHandler(async (req, res) => {
+router.put('/:id', protect, supervisorOnly, asyncHandler(async (req, res) => {
   const user = await User.findById(req.params.id).select('+password');
   if (!user) {
     res.status(404);
@@ -67,7 +67,7 @@ router.put('/:id', protect, leader, asyncHandler(async (req, res) => {
 }));
 
 // PUT /api/users/:id/toggle
-router.put('/:id/toggle', protect, leader, asyncHandler(async (req, res) => {
+router.put('/:id/toggle', protect, supervisorOnly, asyncHandler(async (req, res) => {
   if (String(req.params.id) === String(req.user._id)) {
     res.status(400);
     throw new Error('لا يمكنك إيقاف حسابك الحالي.');
@@ -89,7 +89,7 @@ router.put('/:id/toggle', protect, leader, asyncHandler(async (req, res) => {
 }));
 
 // PUT /api/users/:id/password — إعادة تعيين كلمة مرور عضو
-router.put('/:id/password', protect, leader, asyncHandler(async (req, res) => {
+router.put('/:id/password', protect, supervisorOnly, asyncHandler(async (req, res) => {
   const password = req.body.password;
   if (!password || String(password).length < 6) {
     res.status(400);
@@ -108,7 +108,7 @@ router.put('/:id/password', protect, leader, asyncHandler(async (req, res) => {
 }));
 
 // DELETE /api/users/:id
-router.delete('/:id', protect, leader, asyncHandler(async (req, res) => {
+router.delete('/:id', protect, supervisorOnly, asyncHandler(async (req, res) => {
   if (String(req.params.id) === String(req.user._id)) {
     res.status(400);
     throw new Error('لا يمكنك حذف حسابك الحالي.');
@@ -131,3 +131,6 @@ router.delete('/:id', protect, leader, asyncHandler(async (req, res) => {
 }));
 
 module.exports = router;
+
+
+

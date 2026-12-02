@@ -26,6 +26,7 @@ function parseHashRoute() {
   const parts = (location.hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
   if (!parts.length) return { name: 'unknown' };
   if ((parts[0] === 'members' || parts[0] === 'member') && parts[1]) return { name: 'member', id: parts[1] };
+  if (parts[0] === 'member-report' && parts[1]) return { name: 'memberReport', id: parts[1] };
   if (['dashboard', 'tasks', 'members', 'reports', 'settings', 'profile'].indexOf(parts[0]) > -1) {
     return { name: parts[0] };
   }
@@ -37,18 +38,22 @@ function resolveRoute(user) {
   const fallback = isLeader(user) ? 'dashboard' : 'profile';
 
   if (isLeader(user)) {
-    if (['dashboard', 'tasks', 'members', 'member', 'reports', 'settings'].indexOf(route.name) === -1) {
+    if (['dashboard', 'tasks', 'members', 'member', 'memberReport', 'reports', 'settings'].indexOf(route.name) === -1) {
       route = { name: fallback };
     }
-    if (route.name === 'member') {
+    if (route.name === 'member' || route.name === 'memberReport') {
       const target = Store.getUserSync(route.id);
-      if (!target || target.role !== 'member') route = { name: 'members' };
+      if (!target) route = { name: route.name === 'memberReport' ? 'reports' : 'members' };
     }
   } else {
-    if (['profile', 'settings'].indexOf(route.name) === -1) route = { name: 'profile' };
+    if (['profile', 'settings', 'memberReport'].indexOf(route.name) === -1) route = { name: 'profile' };
+    if (route.name === 'memberReport' && route.id !== user.id) route = { name: 'profile' };
   }
 
-  const path = route.name === 'member' ? '#/members/' + route.id : '#/' + route.name;
+  let path;
+  if (route.name === 'member') path = '#/members/' + route.id;
+  else if (route.name === 'memberReport') path = '#/member-report/' + route.id;
+  else path = '#/' + route.name;
   if (location.hash !== path) {
     try { history.replaceState(null, '', path); } catch (e) { location.hash = path; }
   }
@@ -61,7 +66,7 @@ function pageTitle(route) {
     const target = Store.getUserSync(route.id);
     return target ? target.name : 'ملف العضو';
   }
-  const titles = {
+  const titles = { memberReport: 'تقرير الإنجاز',
     dashboard: 'لوحة القيادة',
     tasks: 'المهام والتكليفات',
     members: 'أعضاء المركز',
@@ -103,12 +108,17 @@ async function renderRouteView() {
   let html = '';
   if (route.name === 'dashboard') html = await viewDashboard(user);
   else if (route.name === 'tasks') html = await viewTasks(user);
-  else if (route.name === 'members') html = await viewMembers();
+  else if (route.name === 'members') html = await viewMembers(user);
   else if (route.name === 'member') {
     const target = Store.getUserSync(route.id);
     if (!target) { try { history.replaceState(null, '', '#/members'); } catch (e) { location.hash = '#/members'; } await renderRouteView(); return; }
     html = await viewProfile(user, target);
   } else if (route.name === 'reports') html = await viewReports();
+  else if (route.name === 'memberReport') {
+    const target = Store.getUserSync(route.id);
+    if (!target) { try { history.replaceState(null, '', '#/reports'); } catch (e) { location.hash = '#/reports'; } await renderRouteView(); return; }
+    html = await viewMemberReport(user, target);
+  }
   else if (route.name === 'settings') html = await viewSettings(user);
   else if (route.name === 'profile') html = await viewProfile(user, user);
   else html = emptyState('الصفحة غير موجودة', 'عد إلى الصفحة الرئيسية للمتابعة.', 'info');
@@ -154,7 +164,7 @@ async function renderShell(user, route) {
         '<div class="topbar-heading"><h2>' + escapeHtml(title) + '</h2><div class="topbar-crumb"><span>' + escapeHtml(settings.centerName || APP_META.name) + '</span> ' + icon('arrowLeft', 11) + ' <span>' + escapeHtml(title) + '</span></div></div>' +
         '<div class="topbar-actions">' +
           '<span class="topbar-date">' + icon('calendar', 14) + ' ' + fmtDate(todayISO()) + '</span>' +
-          (isLeader(user) ? '<button class="btn btn-gold btn-sm topbar-assign" data-action="open-assign" title="تكليف مهمة جديدة">' + icon('plus', 16) + '<span class="topbar-assign-text">تكليف مهمة</span></button>' : '') +
+          '<button class="btn btn-gold btn-sm topbar-assign" data-action="open-assign" title="إضافة مهمة جديدة">' + icon('plus', 16) + '<span class="topbar-assign-text">' + (isLeader(user) ? 'تكليف مهمة' : 'إضافة مهمة') + '</span></button>' +
           '<button class="icon-btn" data-action="open-notifications" aria-label="التنبيهات" title="التنبيهات">' + icon('bell', 19) + (notifCount ? '<span class="notif-dot">' + fmtNumber(notifCount) + '</span>' : '') + '</button>' +
           '<button class="user-button" data-action="open-account-menu" aria-label="قائمة الحساب">' + avatar(user, 'sm') +
             '<span class="user-button-text"><strong>' + escapeHtml(firstName(user.name)) + '</strong><span>' + escapeHtml(role.short) + '</span></span>' +
@@ -163,7 +173,7 @@ async function renderShell(user, route) {
       '</header>' +
       '<main id="view" class="content" tabindex="-1"></main>' +
     '</div>' +
-    (isLeader(user) ? '<button class="fab" data-action="open-assign" aria-label="تكليف مهمة جديدة" title="تكليف مهمة جديدة">' + icon('plus', 22) + '<span>تكليف مهمة</span></button>' : '') +
+    '<button class="fab" data-action="open-assign" aria-label="إضافة مهمة جديدة" title="إضافة مهمة جديدة">' + icon('plus', 22) + '<span>' + (isLeader(user) ? 'تكليف مهمة' : 'إضافة مهمة') + '</span></button>' +
   '</div>';
 
   await renderRouteView();
@@ -358,6 +368,14 @@ async function handleAction(action, el, event) {
     case 'delete-task':
       await deleteTaskFlow(el.getAttribute('data-task-id'));
       break;
+    case 'report-period':
+      ViewState.reportPeriod = el.getAttribute('data-period') || 'all';
+      renderRouteView();
+      break;
+    case 'member-report-period':
+      ViewState.memberReportPeriod = el.getAttribute('data-period') || 'all';
+      renderRouteView();
+      break;
     case 'profile-entity':
       ViewState.profileEntity = el.getAttribute('data-entity') || 'all';
       renderRouteView();
@@ -393,6 +411,9 @@ async function handleAction(action, el, event) {
       break;
     case 'export-json':
       await exportBackup();
+      break;
+    case 'clear-tasks':
+      await clearTasksFlow();
       break;
     case 'reset-data':
       await resetDataFlow();
@@ -450,7 +471,7 @@ async function handleForm(form) {
     const payload = {
       title: fd.get('title'),
       entity: fd.get('entity'),
-      assigneeId: fd.get('assigneeId'),
+      assigneeId: fd.get('assigneeId') || (memberSelfAssign() ? Store.currentUser().id : null),
       priority: fd.get('priority'),
       assignedAt: fd.get('assignedAt'),
       dueDate: fd.get('dueDate'),
@@ -592,6 +613,11 @@ function closeDrawer() {
 
 /* ---------- تكليف / تعديل مهمة ---------- */
 
+function memberSelfAssign() {
+  const user = Store.currentUser();
+  return !!user && !isLeader(user);
+}
+
 function memberOptions(selectedId, includeInactiveId) {
   const list = Store.members();
   if (includeInactiveId) {
@@ -608,12 +634,16 @@ function memberOptions(selectedId, includeInactiveId) {
 async function openAssignModal(opts) {
   const user = Store.currentUser();
   const options = opts || {};
-  if (!isLeader(user)) { showToast('لا تملك صلاحية تكليف المهام.', 'error'); return; }
+  const memberSelf = !options.taskId && !isLeader(user);
+
+  if (!user) { showToast('انتهت الجلسة، يرجى تسجيل الدخول مجدداً.', 'error'); return; }
+  // تعديل المهمة لمشرف التقنية فقط
+  if (options.taskId && !isSupervisor(user)) { showToast('تعديل المهمة لمشرف التقنية فقط.', 'error'); return; }
   const task = options.taskId ? Store.getTask(options.taskId) : null;
   if (options.taskId && !task) { showToast('المهمة غير موجودة.', 'error'); return; }
 
   const entityList = Store.entities().length ? Store.entities() : ENTITIES;
-  const selectedAssignee = task ? task.assigneeId : (options.assigneeId || (Store.members()[0] || {}).id);
+  const selectedAssignee = task ? task.assigneeId : (memberSelf ? user.id : (options.assigneeId || (Store.members()[0] || {}).id));
   const selectedEntity = task ? task.entity : (options.entity || entityList[0].id);
   const issuer = task ? Store.getUserSync(task.assignedById) : user;
   const defaultAssignedAt = task ? task.assignedAt : todayISO();
@@ -629,13 +659,19 @@ async function openAssignModal(opts) {
     return '<option value="' + k + '" ' + (task.status === k ? 'selected' : '') + '>' + STATUS[k].label + '</option>';
   }).join('') : '';
 
+  // حقل المسؤول: مخفي للعضو نفسه، أو غير متاح للتعديل إلا لمشرف التقنية
+  const assigneeField = memberSelf
+    ? '<input type="hidden" name="assigneeId" value="' + escapeHtml(user.id) + '">' +
+      '<div class="field"><label>المسؤول عن المهمة</label><div class="identity-note" style="padding:10px 12px">' + icon('user', 15) + ' <span>' + escapeHtml(user.name) + ' (أنت)</span></div></div>'
+    : '<div class="field"><label for="task-assignee">العضو المكلف <span class="req">*</span></label><select id="task-assignee" name="assigneeId" required>' + memberOptions(selectedAssignee, task ? task.assigneeId : null) + '</select></div>';
+
   const body = '<form class="modal-form" data-form="task" data-task-id="' + (task ? task.id : '') + '">' +
     '<div class="modal-body">' +
       '<div class="auth-error" data-form-error hidden>' + icon('alert', 16) + '<span></span></div>' +
       '<div class="form-grid">' +
         '<div class="field span-2"><label for="task-title">عنوان المهمة <span class="req">*</span></label><input id="task-title" name="title" type="text" required maxlength="160" placeholder="مثال: تغطية ندوة «الوسطية في الخطاب الدعوي»" value="' + escapeHtml(task ? task.title : '') + '"></div>' +
         '<div class="field"><label for="task-entity">الجهة الطالبة <span class="req">*</span></label><select id="task-entity" name="entity" required>' + entityOpts + '</select></div>' +
-        '<div class="field"><label for="task-assignee">العضو المكلف <span class="req">*</span></label><select id="task-assignee" name="assigneeId" required>' + memberOptions(selectedAssignee, task ? task.assigneeId : null) + '</select></div>' +
+        assigneeField +
         '<div class="field"><label for="task-priority">الأولوية</label><select id="task-priority" name="priority">' + priorityOpts + '</select></div>' +
         (task ? '<div class="field"><label for="task-status">حالة المهمة</label><select id="task-status" name="status">' + statusOpts + '</select></div>' : '') +
         '<div class="field"><label for="task-assigned">تاريخ التكليف</label><input id="task-assigned" name="assignedAt" type="date" value="' + escapeHtml(defaultAssignedAt) + '" required></div>' +
@@ -643,24 +679,23 @@ async function openAssignModal(opts) {
         '<div class="field span-2"><label for="task-description">وصف المهمة والمتطلبات</label><textarea id="task-description" name="description" rows="3" maxlength="900" placeholder="اكتب تفاصيل المهمة والمخرجات المطلوبة…">' + escapeHtml(task ? task.description : '') + '</textarea></div>' +
         '<div class="form-section-label">' + icon('shield', 14) + ' بيانات التكليف</div>' +
         '<div class="identity-note span-2">' + icon('info', 15) +
-          '<span>التكليف صادر من <strong>' + escapeHtml(issuer ? issuer.name : user.name) + '</strong> — ' + escapeHtml(issuer ? roleInfo(issuer).label : roleInfo(user).label) + '. سيصل التكليف فوراً إلى حساب العضو وتُحدَّث به مؤشرات الإنجاز.</span>' +
+          '<span>التكليف صادر من <strong>' + escapeHtml(issuer ? issuer.name : user.name) + '</strong> — ' + escapeHtml(issuer ? roleInfo(issuer).label : roleInfo(user).label) + '. ستظهر المهمة للعضو في خانة الإشعارات، وتُضاف إنجازاتها له وللتقرير الإجمالي، ولا يجوز حذفها إلا عن طريق مشرف التقنية.</span>' +
         '</div>' +
       '</div>' +
     '</div>' +
     '<div class="modal-foot">' +
-      '<button class="btn btn-gold" type="submit">' + icon(task ? 'check' : 'arrowLeft', 16) + (task ? ' حفظ التعديلات' : ' توجيه المهمة') + '</button>' +
+      '<button class="btn btn-gold" type="submit">' + icon(task ? 'check' : 'arrowLeft', 16) + (task ? ' حفظ التعديلات' : (memberSelf ? ' إضافة المهمة' : ' توجيه المهمة')) + '</button>' +
       '<button class="btn btn-ghost" type="button" data-action="close-modal">إلغاء</button>' +
     '</div>' +
   '</form>';
 
   openModal({
-    title: task ? 'تعديل المهمة' : 'تكليف مهمة جديدة',
-    subtitle: task ? 'حدّث بيانات المهمة أو أعد توجيهها إلى عضو آخر.' : 'وجّه المهمة مباشرة إلى أحد أعضاء المركز مع تحديد الجهة والأولوية والموعد.',
+    title: task ? 'تعديل المهمة' : (memberSelf ? 'إضافة مهمة جديدة' : 'تكليف مهمة جديدة'),
+    subtitle: task ? 'حدّث بيانات المهمة أو أعد توجيهها إلى عضو آخر.' : (memberSelf ? 'أضف مهمة أنجزتها أو ستُنجز؛ تُضاف لإنجازك وللتقرير الإجمالي ولا يجوز حذفها إلا من مشرف التقنية.' : 'وجّه المهمة مباشرة إلى أحد أعضاء المركز مع تحديد الجهة والأولوية والموعد.'),
     content: body,
     size: ''
   });
 }
-
 /* ---------- تحديث حالة المهمة ---------- */
 
 function openStatusModal(taskId) {
@@ -744,10 +779,10 @@ function openTaskDetail(taskId) {
   '</div>' +
   '<div class="modal-foot">' +
     (isLeader(user) || own ? '<button class="btn btn-gold" data-action="status-task" data-task-id="' + task.id + '">' + icon('edit', 15) + ' تحديث الحالة</button>' : '') +
-    (isLeader(user) ? '<button class="btn btn-outline" data-action="edit-task" data-task-id="' + task.id + '">' + icon('settings', 15) + ' تعديل المهمة</button>' : '') +
+    (isSupervisor(user) ? '<button class="btn btn-outline" data-action="edit-task" data-task-id="' + task.id + '">' + icon('settings', 15) + ' تعديل المهمة</button>' : '') +
     '<button class="btn btn-ghost" data-action="close-modal">إغلاق</button>' +
     '<span class="spacer"></span>' +
-    (isLeader(user) ? '<button class="btn btn-soft-danger btn-sm" data-action="delete-task" data-task-id="' + task.id + '">' + icon('trash', 14) + ' حذف</button>' : '') +
+    (isSupervisor(user) ? '<button class="btn btn-soft-danger btn-sm" data-action="delete-task" data-task-id="' + task.id + '">' + icon('trash', 14) + ' حذف</button>' : '') +
   '</div>';
 
   openModal({
@@ -762,7 +797,7 @@ function openTaskDetail(taskId) {
 
 function openMemberModal(memberId) {
   const user = Store.currentUser();
-  if (!isLeader(user)) { showToast('لا تملك صلاحية إدارة الأعضاء.', 'error'); return; }
+  if (!isSupervisor(user)) { showToast('لا تملك صلاحية إدارة الأعضاء.', 'error'); return; }
   const member = memberId ? Store.getUserSync(memberId) : null;
   if (memberId && !member) { showToast('العضو غير موجود.', 'error'); return; }
   const specialtyOpts = Object.keys(SPECIALTIES).map(function (k) {
@@ -845,7 +880,7 @@ function openAccountMenu() {
 
 async function deleteTaskFlow(taskId) {
   const user = Store.currentUser();
-  if (!isLeader(user)) { showToast('لا تملك صلاحية حذف المهام.', 'error'); return; }
+  if (!isSupervisor(user)) { showToast('لا تملك صلاحية حذف المهام. الحذف لمشرف التقنية فقط.', 'error'); return; }
   const task = Store.getTask(taskId);
   if (!task) return;
   if (!window.confirm('هل أنت متأكد من حذف المهمة «' + task.title + '»؟ لا يمكن التراجع عن هذا الإجراء.')) return;
@@ -878,7 +913,7 @@ async function resetMemberPasswordFlow(memberId) {
 
 function pickLogoFile() {
   const user = Store.currentUser();
-  if (!isLeader(user)) { showToast('لا تملك صلاحية تعديل الشعار.', 'error'); return; }
+  if (!isSupervisor(user)) { showToast('لا تملك صلاحية تعديل الشعار.', 'error'); return; }
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'image/png,image/jpeg,image/svg+xml,image/webp,image/gif';
@@ -1024,3 +1059,12 @@ function showToast(message, type) {
 }
 
 
+
+
+async function clearTasksFlow() {
+  if (!isSupervisor(Store.currentUser())) { showToast('لا تملك صلاحية حذف المهام.', 'error'); return; }
+  if (!window.confirm('سيتم حذف كل المهام الحالية نهائياً للبدء من الصفر. هل أنت متأكد؟')) return;
+  await Store.clearTasks();
+  await refreshShellKeepRouteAsync();
+  showToast('تم حذف جميع المهام.', 'success');
+}

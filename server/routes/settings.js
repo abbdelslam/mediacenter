@@ -1,7 +1,7 @@
-const express = require('express');
+﻿const express = require('express');
 const asyncHandler = require('express-async-handler');
 const Settings = require('../models/Settings');
-const { protect, leader } = require('../middleware/auth');
+const { protect, supervisorOnly } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -28,7 +28,7 @@ router.get('/', asyncHandler(async (req, res) => {
 }));
 
 // PUT /api/settings — القيادة فقط
-router.put('/', protect, leader, asyncHandler(async (req, res) => {
+router.put('/', protect, supervisorOnly, asyncHandler(async (req, res) => {
   let doc = await Settings.findOne({ key: 'main' });
   if (!doc) doc = new Settings({ key: 'main', ...DEFAULTS });
 
@@ -63,3 +63,4 @@ router.put('/', protect, leader, asyncHandler(async (req, res) => {
 }));
 
 module.exports = router;
+

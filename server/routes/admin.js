@@ -1,11 +1,11 @@
-const express = require('express');
+﻿const express = require('express');
 const asyncHandler = require('express-async-handler');
 const User = require('../models/User');
 const Task = require('../models/Task');
 const Entity = require('../models/Entity');
 const Settings = require('../models/Settings');
 const seed = require('../seedData');
-const { protect, leader } = require('../middleware/auth');
+const { protect, supervisorOnly } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -20,7 +20,7 @@ function plusDays(date, days) {
 }
 
 // GET /api/admin/export — نسخة احتياطية كاملة (بدون كلمات مرور)
-router.get('/export', protect, leader, asyncHandler(async (req, res) => {
+router.get('/export', protect, supervisorOnly, asyncHandler(async (req, res) => {
   const [users, tasks, entities, settings] = await Promise.all([
     User.find({}).select('name username role specialty title active createdAt').lean(),
     Task.find({}).lean(),
@@ -39,7 +39,7 @@ router.get('/export', protect, leader, asyncHandler(async (req, res) => {
 }));
 
 // POST /api/admin/reset — إعادة المهام والجهات إلى البيانات التجريبية مع الحفاظ على الحسابات
-router.post('/reset', protect, leader, asyncHandler(async (req, res) => {
+router.post('/reset', protect, supervisorOnly, asyncHandler(async (req, res) => {
   await Promise.all([Task.deleteMany({}), Entity.deleteMany({})]);
 
   const users = await User.find({});
@@ -134,4 +134,12 @@ router.post('/reset', protect, leader, asyncHandler(async (req, res) => {
   });
 }));
 
+// POST /api/admin/clear-tasks — حذف كل المهام للبدء من الصفر (مشرف التقنية فقط)
+router.post('/clear-tasks', protect, supervisorOnly, asyncHandler(async (req, res) => {
+  const removed = await Task.countDocuments();
+  await Task.deleteMany({});
+  res.json({ message: 'تم حذف جميع المهام.', removed });
+}));
+
 module.exports = router;
+

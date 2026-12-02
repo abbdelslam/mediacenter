@@ -108,6 +108,7 @@ const Store = (function () {
       createdAt: task.createdAt || null,
       updatedAt: task.updatedAt || null,
       completedAt: task.completedAt || null,
+      selfCreated: !!task.selfCreated,
     };
   }
 
@@ -287,6 +288,16 @@ const Store = (function () {
     }
   }
 
+  function isSupervisorUser(user) {
+    return !!user && user.role === 'supervisor';
+  }
+
+  function assertSupervisor(message) {
+    if (!isSupervisorUser(currentUserData)) {
+      throw new Error(message || 'لا تملك صلاحية تنفيذ هذا الإجراء. هذا الإجراء لمشرف التقنية فقط.');
+    }
+  }
+
   async function refreshUsers() {
     const users = await API.getDirectory();
     (users || []).forEach(cacheUser);
@@ -299,7 +310,7 @@ const Store = (function () {
   }
 
   async function createTask(payload) {
-    assertLeader('لا تملك صلاحية تكليف المهام.');
+    if (!currentUserData) throw new Error('انتهت الجلسة، يرجى تسجيل الدخول مجدداً.');
     const created = await API.createTask({
       title: payload.title,
       entity: payload.entity,
@@ -315,7 +326,7 @@ const Store = (function () {
   }
 
   async function updateTask(taskId, payload) {
-    assertLeader('لا تملك صلاحية تعديل المهام.');
+    assertSupervisor('لا تملك صلاحية تعديل المهام.');
     await API.updateTask(idOf(taskId), {
       title: payload.title,
       entity: payload.entity,
@@ -351,14 +362,14 @@ const Store = (function () {
   }
 
   async function deleteTask(taskId) {
-    assertLeader('لا تملك صلاحية حذف المهام.');
+    assertSupervisor('لا تملك صلاحية حذف المهام. الحذف لمشرف التقنية فقط.');
     await API.deleteTask(idOf(taskId));
     await refreshTasks();
     emit();
   }
 
   async function addMember(payload) {
-    assertLeader('لا تملك صلاحية إدارة الأعضاء.');
+    assertSupervisor('لا تملك صلاحية إدارة الأعضاء.');
     const created = await API.register({
       name: payload.name,
       username: payload.username,
@@ -376,7 +387,7 @@ const Store = (function () {
   }
 
   async function updateMember(memberId, payload) {
-    assertLeader('لا تملك صلاحية تعديل الأعضاء.');
+    assertSupervisor('لا تملك صلاحية تعديل الأعضاء.');
     const data = {
       name: payload.name,
       username: payload.username,
@@ -393,7 +404,7 @@ const Store = (function () {
   }
 
   async function toggleMember(memberId) {
-    assertLeader('لا تملك صلاحية إدارة الأعضاء.');
+    assertSupervisor('لا تملك صلاحية إدارة الأعضاء.');
     const result = await API.toggleUser(idOf(memberId));
     await refreshUsers();
     emit();
@@ -401,7 +412,7 @@ const Store = (function () {
   }
 
   async function resetMemberPassword(memberId) {
-    assertLeader('لا تملك صلاحية إدارة الأعضاء.');
+    assertSupervisor('لا تملك صلاحية إدارة الأعضاء.');
     await API.resetUserPassword(idOf(memberId), (typeof APP_META !== 'undefined' && APP_META.demoPassword) || '123456');
     emit();
     return true;
@@ -415,7 +426,7 @@ const Store = (function () {
   }
 
   async function updateSettings(patch) {
-    assertLeader('لا تملك صلاحية تعديل إعدادات النظام.');
+    assertSupervisor('لا تملك صلاحية تعديل إعدادات النظام.');
     const updated = await API.updateSettings(patch);
     settingsCache = {
       centerName: updated.centerName || settingsCache.centerName,
@@ -434,12 +445,20 @@ const Store = (function () {
   }
 
   async function exportData() {
-    assertLeader('لا تملك صلاحية تصدير البيانات.');
+    assertSupervisor('لا تملك صلاحية تصدير البيانات.');
     return API.exportData();
   }
 
+  async function clearTasks() {
+    assertSupervisor('لا تملك صلاحية حذف المهام.');
+    const result = await API.clearTasks();
+    await loadAll();
+    emit();
+    return result;
+  }
+
   async function resetData() {
-    assertLeader('لا تملك صلاحية إعادة تعيين البيانات.');
+    assertSupervisor('لا تملك صلاحية إعادة تعيين البيانات.');
     const result = await API.resetData();
     await loadAll();
     emit();
@@ -528,7 +547,13 @@ const Store = (function () {
   function notificationsFor(user) {
     if (!user) return [];
     const scope = isLeaderUser(user) ? tasksCache : tasksFor(user.id);
-    return scope.filter(needsAttention).sort(function (a, b) {
+    // مهام جديدة (إشعار بالتكليف) + ما يحتاج متابعة
+    const list = scope.filter(function (t) { return t.status === 'new' || needsAttention(t); });
+    return list.sort(function (a, b) {
+      const aNew = a.status === 'new', bNew = b.status === 'new';
+      if (aNew && bNew) return new Date(b.createdAt || b.assignedAt || 0) - new Date(a.createdAt || a.assignedAt || 0);
+      if (aNew) return -1;
+      if (bNew) return 1;
       return new Date(a.dueDate) - new Date(b.dueDate);
     });
   }
@@ -566,6 +591,7 @@ const Store = (function () {
     resetLogo: resetLogo,
     exportData: exportData,
     resetData: resetData,
+    clearTasks: clearTasks,
     summarize: summarize,
     entityBreakdown: entityBreakdown,
     memberPerformance: memberPerformance,
@@ -576,3 +602,4 @@ const Store = (function () {
     now: function () { return new Date().toISOString(); },
   };
 })();
+

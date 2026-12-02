@@ -3,11 +3,16 @@ const asyncHandler = require('express-async-handler');
 const Task = require('../models/Task');
 const User = require('../models/User');
 const Entity = require('../models/Entity');
-const { protect, leader } = require('../middleware/auth');
+const { protect, leader, supervisorOnly } = require('../middleware/auth');
 
 const router = express.Router();
 
 const STATUSES = ['new', 'inprogress', 'done'];
+const LEADER_ROLES = ['secretary', 'director', 'supervisor'];
+
+function isLeaderRole(user) {
+  return !!user && LEADER_ROLES.indexOf(user.role) > -1;
+}
 
 function populateTask(query) {
   return query
@@ -79,7 +84,8 @@ router.get('/', protect, asyncHandler(async (req, res) => {
     ];
   }
 
-  const tasks = await populateTask(Task.find(filter).sort({ createdAt: -1 }));
+  // الأحدث أولاً
+  const tasks = await populateTask(Task.find(filter).sort({ createdAt: -1, _id: -1 }));
   res.json(tasks);
 }));
 
@@ -99,13 +105,25 @@ router.get('/:id', protect, asyncHandler(async (req, res) => {
   res.json(task);
 }));
 
-// POST /api/tasks — القيادة فقط
-router.post('/', protect, leader, asyncHandler(async (req, res) => {
-  const { title, entity, assigneeId, assignedAt, dueDate, priority, description } = req.body || {};
+// POST /api/tasks — القيادة أو العضو نفسه (المهمة تُضاف له ولا يجوز حذفها إلا بمشرف التقنية)
+router.post('/', protect, asyncHandler(async (req, res) => {
+  const body = req.body || {};
+  const { title, entity, assignedAt, dueDate, priority, description } = body;
+  let { assigneeId } = body;
+
+  const memberSelf = req.user.role === 'member';
+
+  if (memberSelf) {
+    // العضو لا يستطيع تكليف غيره؛ المهمة تُنسب له هو
+    assigneeId = req.user._id;
+  } else if (!isLeaderRole(req.user)) {
+    res.status(403);
+    throw new Error('غير مصرح بإضافة مهمة.');
+  }
 
   if (!title || !entity || !assigneeId || !assignedAt || !dueDate) {
     res.status(400);
-    throw new Error('العنوان والجهة والعضو وتاريخ التكليف والموعد النهائي مطلوبة.');
+    throw new Error('العنوان والجهة والمسؤول وتاريخ التكليف والموعد النهائي مطلوبة.');
   }
 
   await assertEntity(entity, res);
@@ -113,7 +131,7 @@ router.post('/', protect, leader, asyncHandler(async (req, res) => {
   const assignee = await User.findById(assigneeId);
   if (!assignee || assignee.active === false) {
     res.status(400);
-    throw new Error('العضو المكلف غير موجود أو حسابه موقوف.');
+    throw new Error('المسؤول عن المهمة غير موجود أو حسابه موقوف.');
   }
 
   const task = await Task.create({
@@ -126,14 +144,15 @@ router.post('/', protect, leader, asyncHandler(async (req, res) => {
     priority: priority || 'normal',
     status: 'new',
     description: description || '',
+    selfCreated: memberSelf || String(assigneeId) === String(req.user._id),
   });
 
   const populated = await populateTask(Task.findById(task._id));
   res.status(201).json(populated);
 }));
 
-// PUT /api/tasks/:id — القيادة فقط
-router.put('/:id', protect, leader, asyncHandler(async (req, res) => {
+// PUT /api/tasks/:id — مشرف التقنية فقط (المتابعة دون تعديل لبقية الأدوار)
+router.put('/:id', protect, supervisorOnly, asyncHandler(async (req, res) => {
   const task = await Task.findById(req.params.id);
   if (!task) {
     res.status(404);
@@ -149,7 +168,7 @@ router.put('/:id', protect, leader, asyncHandler(async (req, res) => {
     const assignee = await User.findById(req.body.assigneeId);
     if (!assignee || assignee.active === false) {
       res.status(400);
-      throw new Error('العضو المكلف غير موجود أو حسابه موقوف.');
+      throw new Error('المسؤول عن المهمة غير موجود أو حسابه موقوف.');
     }
     task.assigneeId = req.body.assigneeId;
   }
@@ -201,7 +220,8 @@ router.put('/:id/status', protect, asyncHandler(async (req, res) => {
     throw new Error('المهمة غير موجودة.');
   }
 
-  if (req.user.role === 'member' && String(task.assigneeId) !== String(req.user._id)) {
+  const allowed = isLeaderRole(req.user) || String(task.assigneeId) === String(req.user._id);
+  if (!allowed) {
     res.status(403);
     throw new Error('غير مصرح بتعديل هذه المهمة.');
   }
@@ -231,8 +251,8 @@ router.put('/:id/status', protect, asyncHandler(async (req, res) => {
   res.json(populated);
 }));
 
-// DELETE /api/tasks/:id — القيادة فقط
-router.delete('/:id', protect, leader, asyncHandler(async (req, res) => {
+// DELETE /api/tasks/:id — مشرف التقنية فقط
+router.delete('/:id', protect, supervisorOnly, asyncHandler(async (req, res) => {
   const task = await Task.findById(req.params.id);
   if (!task) {
     res.status(404);

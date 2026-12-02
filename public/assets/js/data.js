@@ -90,6 +90,10 @@ function isLeader(user) {
   return !!user && LEADER_ROLE_IDS.indexOf(user.role) > -1;
 }
 
+function isSupervisor(user) {
+  return !!user && user.role === 'supervisor';
+}
+
 function isMember(user) {
   return !!user && user.role === 'member';
 }
@@ -185,3 +189,4 @@ function seedState() {
     }
   };
 }
+

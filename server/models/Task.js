@@ -68,6 +68,10 @@ const taskSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  selfCreated: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 taskSchema.index({ assigneeId: 1, status: 1 });

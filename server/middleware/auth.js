@@ -39,4 +39,12 @@ const leader = (req, res, next) => {
   return res.status(403).json({ message: 'غير مصرح، هذا الإجراء للقيادة فقط.' });
 };
 
-module.exports = { protect, leader };
+// مشرف التقنية: صلاحيات التعديل والتحكم الكاملة
+const supervisorOnly = (req, res, next) => {
+  if (req.user && req.user.role === 'supervisor') {
+    return next();
+  }
+  return res.status(403).json({ message: 'غير مصرح، هذا الإجراء لمشرف التقنية فقط.' });
+};
+
+module.exports = { protect, leader, supervisorOnly };
