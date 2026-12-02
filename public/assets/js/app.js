@@ -1093,17 +1093,27 @@ function paintPresence() {
   const el = document.getElementById('presence-panel');
   if (!el) return;
   const p = Store.presence();
-  el.innerHTML = presencePanelHtml(p.active || [], p);
+  el.innerHTML = presencePanelHtml(p.users || [], p);
 }
 
-function presencePanelHtml(active, p) {
-  const list = active.length ? active.map(function (u) {
+function presencePanelHtml(users, p) {
+  const online = (users || []).filter(function (u) { return u.online; });
+  const offline = (users || []).filter(function (u) { return !u.online; });
+  const row = function (u, isOnline) {
     return '<div class="presence-item">' + avatar(u, 'sm') +
       '<span class="presence-name">' + escapeHtml(u.name) + '</span>' +
       '<span class="presence-role muted">' + escapeHtml(roleInfo(u).short) + '</span>' +
-      '<span class="presence-dot online" title="نشط الآن"></span></div>';
-  }).join('') : '<p class="muted" style="font-size:11px;margin:4px 0">لا يوجد أحد نشط الآن.</p>';
-  return '<div class="card-head"><div><h3>' + icon('users', 17) + ' الأشخاص النشطون الآن</h3><div class="sub">من يعمل في التطبيق حالياً (تحديث لحظي)</div></div>' +
-    '<span class="badge badge-status status-done">' + fmtNumber(active.length) + ' نشط</span></div>' +
-    '<div class="presence-list">' + list + '</div>';
+      '<span class="presence-state ' + (isOnline ? 'online' : 'offline') + '">' + (isOnline ? 'متصل' : 'غير متصل') + '</span>' +
+      '<span class="presence-dot ' + (isOnline ? 'online' : 'offline') + '" title="' + (isOnline ? 'نشط الآن / متصل' : 'غير نشط / لا يفتح التطبيق') + '"></span></div>';
+  };
+  const onlineList = online.length ? online.map(function (u) { return row(u, true); }).join('')
+    : '<p class="muted" style="font-size:11px;margin:4px 0">لا يوجد أحد متصل الآن.</p>';
+  const offlineList = offline.length ? offline.map(function (u) { return row(u, false); }).join('')
+    : '<p class="muted" style="font-size:11px;margin:4px 0">لا يوجد أعضاء غير متصلين.</p>';
+  return '<div class="card-head"><div><h3>' + icon('users', 17) + ' نشط الآن</h3><div class="sub">الأعضاء المتواجدون أونلاين الآن على التطبيق (تحديث لحظي)</div></div>' +
+    '<span class="badge badge-status status-done"><span class="presence-dot online" style="margin-inline-end:5px"></span>' + fmtNumber(online.length) + ' متصل</span></div>' +
+    '<div class="presence-subhead"><span class="presence-dot online"></span> المتصلون الآن <span class="n">' + fmtNumber(online.length) + '</span></div>' +
+    '<div class="presence-list">' + onlineList + '</div>' +
+    '<div class="presence-subhead offline"><span class="presence-dot offline"></span> غير النشطين / لا يفتحون التطبيق <span class="n">' + fmtNumber(offline.length) + '</span></div>' +
+    '<div class="presence-list">' + offlineList + '</div>';
 }

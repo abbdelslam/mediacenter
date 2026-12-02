@@ -2155,3 +2155,12 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--emerald-
 .presence-role { font-size: 10px; margin-inline-start: auto; }
 .presence-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 9px; }
 .presence-dot.online { background: #2a8662; box-shadow: 0 0 0 3px rgba(42,134,98,.18); }
+
+
+.presence-dot.offline { background: #d64545; box-shadow: 0 0 0 3px rgba(214,69,69,.16); }
+.presence-state { font-size: 9.5px; padding: 2px 7px; border-radius: 999px; margin-inline-start: auto; }
+.presence-state.online { background: #e3f3ec; color: #1f7a52; }
+.presence-state.offline { background: #fbe7e7; color: #b43434; }
+.presence-subhead { display:flex; align-items:center; gap:7px; margin: 12px 0 6px; font-size: 11px; font-weight: 800; color: var(--emerald-900); }
+.presence-subhead.offline { color: var(--muted); border-top:1px dashed #e0dbce; padding-top:12px; }
+.presence-subhead .n { background:#eee8d8; color:var(--muted); border-radius:999px; padding:1px 7px; font-size:9.5px; }
