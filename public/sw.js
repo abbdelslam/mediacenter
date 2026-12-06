@@ -5,7 +5,7 @@
    ملاحظة: طلبات /api لا تُخزَّن مطلقاً حتى لا تظهر بيانات قديمة.
    ============================================================ */
 
-const CACHE_NAME = 'media-center-v1.2.1';
+const CACHE_NAME = 'media-center-v1.2.2';
 
 const APP_SHELL = [
   './',
