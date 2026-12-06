@@ -730,7 +730,7 @@ function openStatusModal(taskId) {
   const user = Store.currentUser();
   const task = Store.getTask(taskId);
   if (!task) { showToast('المهمة غير موجودة.', 'error'); return; }
-  if (!isLeader(user) && task.assigneeId !== user.id) { showToast('لا تملك صلاحية تحديث هذه المهمة.', 'error'); return; }
+  if (!isSupervisor(user) && task.assigneeId !== user.id) { showToast('لا تملك صلاحية تحديث هذه المهمة.', 'error'); return; }
   const latestLink = latestUpdate(task, function (u) { return !!u.link; });
   const statusOptions = ['new', 'inprogress', 'done'].map(function (k) {
     return '<div class="status-option"><input type="radio" id="status-' + k + '" name="status" value="' + k + '" ' + (task.status === k ? 'checked' : '') + '><label for="status-' + k + '">' + icon(STATUS[k].icon, 16) + ' ' + STATUS[k].label + '</label></div>';

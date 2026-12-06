@@ -220,7 +220,7 @@ router.put('/:id/status', protect, asyncHandler(async (req, res) => {
     throw new Error('المهمة غير موجودة.');
   }
 
-  const allowed = isLeaderRole(req.user) || String(task.assigneeId) === String(req.user._id);
+  const allowed = req.user.role === 'supervisor' || String(task.assigneeId) === String(req.user._id);
   if (!allowed) {
     res.status(403);
     throw new Error('غير مصرح بتعديل هذه المهمة.');

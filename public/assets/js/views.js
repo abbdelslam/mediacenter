@@ -439,7 +439,7 @@ async function viewProfile(viewer, target) {
   const split = splitTasks(visibleTasks);
   const renderGrid = function (list) {
     return '<div class="task-grid">' + list.map(function (task) {
-      return taskCard(task, { canUpdate: true, canEdit: canEdit && !isSelf });
+      return taskCard(task, { canUpdate: canEdit || (isSelf && !leaderViewer), canEdit: canEdit && !isSelf });
     }).join('') + '</div>';
   };
   const emptyNote = activeStatus === 'all' ? 'لا توجد مهام في هذه الجهة' : 'لا توجد مهام بهذه الحالة';
@@ -564,7 +564,7 @@ async function viewTasks(user) {
       '<div><h2>' + icon('tasks', 20) + ' المهام والتكليفات</h2><p>إدارة دورة حياة المهام وتوجيهها إلى أعضاء المركز ومتابعة إنجازها.</p></div>' +
       '<button class="btn btn-gold" data-action="open-assign">' + icon('plus', 17) + ' تكليف مهمة جديدة</button>' +
     '</div>' +
-    '<form class="filters-card" data-form="task-filters" onsubmit="return false">' +
+    '<form class="filters-card" data-form="task-filters">' +
       '<div class="filter-field filter-search"><label for="task-search">بحث</label><div class="field-input">' + icon('search', 15) + '<input id="task-search" type="search" placeholder="ابحث بعنوان المهمة أو العضو أو الجهة…" value="' + escapeHtml(f.q) + '" data-filter="q"></div></div>' +
       '<div class="filter-field"><label for="filter-entity">الجهة</label><select id="filter-entity" data-filter="entity"><option value="all">كل الجهات</option>' + entityOptions + '</select></div>' +
       '<div class="filter-field"><label for="filter-member">العضو المكلف</label><select id="filter-member" data-filter="member"><option value="all">كل الأعضاء</option>' + memberOptions + '</select></div>' +
