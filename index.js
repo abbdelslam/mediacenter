@@ -8,11 +8,27 @@ const express = require('express');
 const cors = require('cors');
 const connectDB = require('./server/config/db');
 const { notFound, errorHandler } = require('./server/middleware/error');
+const { createRateLimit } = require('./server/middleware/rateLimit');
+
+if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || String(process.env.JWT_SECRET).length < 16)) {
+  console.error('[FATAL] JWT_SECRET غير مضبوط أو قصير جداً في بيئة الإنتاج.');
+}
 
 const app = express();
 
 app.disable('x-powered-by');
-app.use(cors());
+// CORS: مقصور على أصل الواجهة عند ضبط CLIENT_URL
+app.use(cors({ origin: process.env.CLIENT_URL ? [process.env.CLIENT_URL] : true, methods: ['GET','POST','PUT','DELETE'], allowedHeaders: ['Content-Type','Authorization','x-setup-key'] }));
+// ترويسات أمان
+app.use(function (req, res, next) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  if (process.env.NODE_ENV === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  next();
+});
 app.use(express.json({ limit: '4mb' }));
 
 // فحص الصحة قبل الاتصال بقاعدة البيانات (مفيد لمراقبة Vercel)
@@ -37,7 +53,7 @@ app.use('/api', async function (req, res, next) {
   }
 });
 
-app.use('/api/auth', require('./server/routes/auth'));
+app.use('/api/auth', createRateLimit({ windowMs: 15 * 60 * 1000, max: 60 }), require('./server/routes/auth'));
 app.use('/api/users', require('./server/routes/users'));
 app.use('/api/presence', require('./server/routes/presence'));
 app.use('/api/tasks', require('./server/routes/tasks'));

@@ -1,8 +1,10 @@
 ﻿const express = require('express');
+const crypto = require('crypto');
 const asyncHandler = require('express-async-handler');
 const User = require('../models/User');
 const { generateToken } = require('../utils/token');
 const { protect, supervisorOnly } = require('../middleware/auth');
+const { createRateLimit } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
@@ -11,6 +13,7 @@ function serializeUser(user) {
     _id: user._id,
     name: user.name,
     username: user.username,
+    email: user.email || null,
     role: user.role,
     specialty: user.specialty,
     title: user.title,
@@ -25,7 +28,7 @@ router.post(
   protect,
   supervisorOnly,
   asyncHandler(async (req, res) => {
-    const { name, username, password, specialty, title } = req.body;
+    const { name, username, password, specialty, title, email } = req.body;
 
     if (!name || !username || !password) {
       res.status(400);
@@ -45,6 +48,7 @@ router.post(
       role: 'member', // لا يُسمح بإنشاء قيادة من هذه الواجهة
       specialty: specialty || null,
       title: title || 'عضو المركز الإعلامي',
+      email: normalizeEmail(email),
     });
 
     res.status(201).json(serializeUser(user));
@@ -115,6 +119,74 @@ router.put('/password', protect, asyncHandler(async (req, res) => {
   await user.save();
 
   res.json({ message: 'تم تغيير كلمة المرور بنجاح.' });
+}));
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function normalizeEmail(value) {
+  if (value === undefined || value === null) return null;
+  const e = String(value).trim().toLowerCase();
+  if (!e) return null;
+  if (e.length > 254 || !EMAIL_RE.test(e)) { const err = new Error('البريد الإلكتروني غير صالح.'); err.statusCode = 400; throw err; }
+  return e;
+}
+
+const RESET_TTL_MS = 60 * 60 * 1000;
+function hashToken(token) { return crypto.createHash('sha256').update(String(token)).digest('hex'); }
+
+// POST /api/auth/forgot-password — طلب رابط إعادة تعيين (لا يكشف وجود الحساب)
+router.post('/forgot-password', createRateLimit({ windowMs: 15 * 60 * 1000, max: 5 }), asyncHandler(async (req, res) => {
+  const identifier = String((req.body && (req.body.identifier || req.body.username || req.body.email)) || '').trim();
+  const generic = { message: 'إن وُجد حساب مطابق وله بريد مسجّل، فقد أُرسل رابط إعادة التعيين إليه.' };
+  if (!identifier) { res.json(generic); return; }
+
+  const emailGuess = identifier.toLowerCase();
+  const user = await User.findOne({
+    active: true,
+    $or: [
+      { username: identifier.toLowerCase() },
+      { email: emailGuess },
+    ],
+  });
+
+  if (user && user.email && user.role !== 'secretary' && user.role !== 'director') {
+    const token = crypto.randomBytes(32).toString('hex');
+    user.resetPasswordToken = hashToken(token);
+    user.resetPasswordExpires = new Date(Date.now() + RESET_TTL_MS);
+    await user.save();
+
+    const base = (process.env.CLIENT_URL || process.env.APP_URL || '').replace(/\/+$/, '');
+    const resetUrl = base + '/index.html#/reset-password/' + token;
+    try {
+      const mailer = require('../utils/mailer');
+      await mailer.sendPasswordResetEmail(user.email, user.name, resetUrl);
+    } catch (e) { /* لا تُفشل العملية */ }
+  }
+
+  res.json(generic);
+}));
+
+// POST /api/auth/reset-password — تعيين كلمة مرور جديدة بالتوكن
+router.post('/reset-password', createRateLimit({ windowMs: 15 * 60 * 1000, max: 10 }), asyncHandler(async (req, res) => {
+  const token = String((req.body && req.body.token) || '').trim();
+  const newPassword = req.body && req.body.newPassword;
+  if (!token || !newPassword) { res.status(400); throw new Error('التوكن وكلمة المرور الجديدة مطلوبان.'); }
+  if (String(newPassword).length < 6) { res.status(400); throw new Error('كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل.'); }
+
+  const user = await User.findOne({
+    resetPasswordToken: hashToken(token),
+    resetPasswordExpires: { $gt: new Date() },
+    active: true,
+    role: { $nin: ['secretary', 'director'] },
+  }).select('+resetPasswordToken +resetPasswordExpires +password');
+
+  if (!user) { res.status(400); throw new Error('الرابط غير صالح أو منتهي. اطلب رابطاً جديداً.'); }
+
+  user.password = newPassword;
+  user.resetPasswordToken = null;
+  user.resetPasswordExpires = null;
+  await user.save();
+
+  res.json({ message: 'تم تغيير كلمة المرور. يمكنك تسجيل الدخول الآن.' });
 }));
 
 module.exports = router;

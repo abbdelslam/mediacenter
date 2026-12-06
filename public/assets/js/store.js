@@ -67,6 +67,7 @@ const Store = (function () {
       role: user.role || previous.role || 'member',
       specialty: user.specialty !== undefined ? user.specialty : (previous.specialty || null),
       title: user.title !== undefined ? user.title : (previous.title || ''),
+      email: user.email !== undefined ? (user.email || null) : (previous.email || null),
       active: user.active !== undefined ? user.active : (previous.active !== false),
       createdAt: user.createdAt || previous.createdAt || null,
     };
@@ -391,6 +392,7 @@ const Store = (function () {
       password: payload.password,
       specialty: payload.specialty,
       title: payload.title || 'عضو المركز الإعلامي',
+      email: payload.email || null,
     });
     await refreshUsers();
     emit();
@@ -410,6 +412,7 @@ const Store = (function () {
       title: payload.title,
       active: payload.active,
       role: payload.role,
+      email: payload.email,
     };
     if (payload.password) data.password = payload.password;
 
@@ -432,6 +435,13 @@ const Store = (function () {
     await API.resetUserPassword(idOf(memberId), (typeof APP_META !== 'undefined' && APP_META.demoPassword) || '123456');
     emit();
     return true;
+  }
+
+  async function forgotPassword(identifier) {
+    return API.forgotPassword(identifier);
+  }
+  async function resetPassword(token, newPassword) {
+    return API.resetPassword(token, newPassword);
   }
 
   async function changePassword(userId, currentPassword, newPassword) {
@@ -602,6 +612,8 @@ const Store = (function () {
     toggleMember: toggleMember,
     resetMemberPassword: resetMemberPassword,
     changePassword: changePassword,
+    forgotPassword: forgotPassword,
+    resetPassword: resetPassword,
     updateSettings: updateSettings,
     changeCenterName: changeCenterName,
     resetLogo: resetLogo,

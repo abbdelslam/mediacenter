@@ -160,8 +160,9 @@ function isValidLink(value) {
 
 function safeUrl(value) {
   const url = String(value || '').trim();
-  if (/^https?:\/\//i.test(url) || /^mailto:/i.test(url)) return url;
-  return '#';
+  if (!(/^https?:\/\//i.test(url) || /^mailto:/i.test(url))) return '#';
+  // منع كسر الخاصية وحقن HTML
+  return url.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function normalizeLink(value) {

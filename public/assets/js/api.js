@@ -91,6 +91,14 @@ async function getMe() {
   return request('/auth/me');
 }
 
+async function forgotPassword(identifier) {
+  return request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ identifier }) });
+}
+
+async function resetPassword(token, newPassword) {
+  return request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) });
+}
+
 async function changePassword(currentPassword, newPassword) {
   return request('/auth/password', {
     method: 'PUT',
@@ -230,6 +238,8 @@ window.API = {
   logout: logout,
   getMe: getMe,
   changePassword: changePassword,
+  forgotPassword: forgotPassword,
+  resetPassword: resetPassword,
   getDirectory: getDirectory,
   getUsers: getUsers,
   getUser: getUser,

@@ -117,6 +117,7 @@ function viewLogin() {
             '</div>' +
           '</div>' +
           '<button class="btn btn-gold btn-lg auth-submit" type="submit">' + icon('logout', 18) + ' تسجيل الدخول</button>' +
+          '<div class="row" style="justify-content:center;margin-top:8px"><button type="button" class="btn-link" data-action="forgot-password">' + icon('key', 13) + ' نسيت كلمة المرور؟</button></div>' +
           '<div class="auth-note">' + icon('info', 15) +
             '<span>بياناتك محفوظة على خادم المركز وتُحدَّث لحظياً. لا تشارك كلمة المرور مع أي شخص.</span>' +
           '</div>' +
@@ -381,7 +382,7 @@ async function viewProfile(viewer, target) {
         '<div class="profile-sub">' +
           '<span>' + escapeHtml(roleInfo(target).label) + '</span><span class="sep"></span>' +
           '<span>عضو منذ ' + fmtDate(target.createdAt, 'compact') + '</span><span class="sep"></span>' +
-          '<span>' + fmtNumber(allTasks.length) + ' مهمة مكلف بها</span>' +
+          '<span>' + fmtNumber(allTasks.length) + ' مهمة مكلف بها</span>' + (target.email ? '<span class="sep"></span><span dir="ltr" class="muted">' + escapeHtml(target.email) + '</span>' : '') +
         '</div>' +
       '</div>' +
     '</div>' +
@@ -847,6 +848,7 @@ function settingsAccount(user) {
       '<div class="info-list">' +
         '<div class="info-row"><span class="k">اسم المستخدم</span><span class="v"><code>' + escapeHtml(user.username) + '</code></span></div>' +
         '<div class="info-row"><span class="k">الصفة</span><span class="v">' + escapeHtml(role.short) + '</span></div>' +
+        '<div class="info-row"><span class="k">البريد الإلكتروني</span><span class="v"><code dir="ltr">' + escapeHtml(user.email || '—') + '</code></span></div>' +
         '<div class="info-row"><span class="k">التخصص</span><span class="v">' + escapeHtml(sp ? sp.name : '—') + '</span></div>' +
         '<div class="info-row"><span class="k">تاريخ الانضمام</span><span class="v">' + fmtDate(user.createdAt) + '</span></div>' +
       '</div>' +

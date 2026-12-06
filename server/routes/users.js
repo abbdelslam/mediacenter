@@ -6,7 +6,7 @@ const { protect, leader, supervisorOnly } = require('../middleware/auth');
 
 const router = express.Router();
 
-const PUBLIC_FIELDS = 'name username role specialty title active createdAt';
+const PUBLIC_FIELDS = 'name username email role specialty title active createdAt';
 
 // GET /api/users/directory — دليل مبسط لكل المستخدمين (متاح لكل مستخدم مسجل)
 router.get('/directory', protect, asyncHandler(async (req, res) => {
@@ -42,6 +42,7 @@ router.put('/:id', protect, supervisorOnly, asyncHandler(async (req, res) => {
   if (req.body.username !== undefined) user.username = req.body.username;
   if (req.body.specialty !== undefined) user.specialty = req.body.specialty || null;
   if (req.body.title !== undefined) user.title = req.body.title;
+  if (req.body.email !== undefined) user.email = normalizeEmail(req.body.email);
   if (req.body.active !== undefined) {
     if (String(user._id) === String(req.user._id) && req.body.active === false) { res.status(400); throw new Error('لا يمكنك إيقاف حسابك الحالي.'); }
     user.active = !!req.body.active;
@@ -72,6 +73,7 @@ router.put('/:id', protect, supervisorOnly, asyncHandler(async (req, res) => {
     role: updated.role,
     specialty: updated.specialty,
     title: updated.title,
+    email: updated.email || null,
     active: updated.active,
     createdAt: updated.createdAt,
   });
@@ -140,6 +142,15 @@ router.delete('/:id', protect, supervisorOnly, asyncHandler(async (req, res) => 
   await user.deleteOne();
   res.json({ message: 'تم حذف المستخدم.' });
 }));
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function normalizeEmail(value) {
+  if (value === undefined || value === null) return null;
+  const e = String(value).trim().toLowerCase();
+  if (!e) return null;
+  if (e.length > 254 || !EMAIL_RE.test(e)) { throw Object.assign(new Error('البريد الإلكتروني غير صالح.'), { statusCode: 400 }); }
+  return e;
+}
 
 module.exports = router;
 

@@ -50,6 +50,14 @@ const userSchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  email: {
+    type: String,
+    default: null,
+    lowercase: true,
+    trim: true,
+  },
+  resetPasswordToken: { type: String, default: null, select: false },
+  resetPasswordExpires: { type: Date, default: null, select: false },
 });
 
 userSchema.pre('save', async function (next) {

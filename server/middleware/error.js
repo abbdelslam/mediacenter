@@ -1,11 +1,11 @@
-function notFound(req, res) {
+﻿function notFound(req, res) {
   res.status(404).json({ message: 'المسار المطلوب غير موجود: ' + req.method + ' ' + req.originalUrl });
 }
 
 function errorHandler(err, req, res, next) {
   if (res.headersSent) return next(err);
 
-  let status = res.statusCode >= 400 ? res.statusCode : 500;
+  let status = err.statusCode || (res.statusCode >= 400 ? res.statusCode : 500);
   let message = err.message || 'حدث خطأ غير متوقع في الخادم.';
 
   if (err.name === 'CastError') {
@@ -28,6 +28,7 @@ function errorHandler(err, req, res, next) {
 
   if (status >= 500) {
     console.error('[API ERROR]', err);
+    message = 'حدث خطأ غير متوقع في الخادم.';
   }
 
   res.status(status).json({ message: message });

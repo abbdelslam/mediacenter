@@ -80,6 +80,7 @@ function pageTitle(route) {
 }
 
 async function handleRoute() {
+  if (isResetRoute()) { renderResetPassword(); return; }
   const user = Store.currentUser();
   if (!user) { renderLogin(); return; }
   ActiveRoute = resolveRoute(user);
@@ -337,6 +338,9 @@ async function handleAction(action, el, event) {
     case 'close-drawer':
       closeDrawer();
       break;
+    case 'forgot-password':
+      openForgotModal();
+      break;
     case 'toggle-password': {
       const wrap = el.closest('.field-input');
       const input = wrap ? wrap.querySelector('input') : null;
@@ -521,6 +525,7 @@ async function handleForm(form) {
       username: fd.get('username'),
       specialty: fd.get('specialty') || null,
       title: fd.get('title') || undefined,
+      email: (fd.get('email') === '' ? null : (fd.get('email') || undefined)),
       password: fd.get('password'),
       active: fd.get('active') === 'on',
       role: fd.get('role') || undefined
@@ -536,6 +541,23 @@ async function handleForm(form) {
       await refreshShellKeepRouteAsync();
       showToast('تمت إضافة العضو ' + member.name + ' بنجاح. يمكنه الدخول باسم المستخدم ' + member.username + '.');
     }
+    return;
+  }
+
+  if (type === 'forgot-password') {
+    const r = await Store.forgotPassword(fd.get('identifier') || '');
+    showToast((r && r.message) || 'إن وُجد حساب مطابق، أُرسل رابط إعادة التعيين.', 'info');
+    closeModal();
+    return;
+  }
+
+  if (type === 'reset-password') {
+    const newPassword = String(fd.get('next') || '');
+    if (newPassword !== String(fd.get('confirm') || '')) throw new Error('كلمتا المرور الجديدتان غير متطابقتين.');
+    const r = await Store.resetPassword(fd.get('token') || resetTokenFromHash(), newPassword);
+    showToast((r && r.message) || 'تم تغيير كلمة المرور.', 'success');
+    try { history.replaceState(null, '', '#/'); } catch (e) { location.hash = '#/'; }
+    renderLogin();
     return;
   }
 
@@ -823,6 +845,7 @@ function openMemberModal(memberId) {
       '<div class="form-grid">' +
         '<div class="field span-2"><label for="member-name">الاسم <span class="req">*</span></label><input id="member-name" name="name" type="text" required maxlength="80" placeholder="الاسم الكامل" value="' + escapeHtml(member ? member.name : '') + '"></div>' +
         '<div class="field"><label for="member-username">اسم المستخدم <span class="req">*</span></label><input id="member-username" name="username" type="text" required pattern="[a-z0-9._\\-]{3,24}" dir="ltr" placeholder="username" value="' + escapeHtml(member ? member.username : '') + '"><div class="form-hint">حروف لاتينية صغيرة وأرقام فقط.</div></div>' +
+        '<div class="field"><label for="member-email">البريد الإلكتروني</label><input id="member-email" name="email" type="email" maxlength="254" dir="ltr" placeholder="name@example.com" value="' + escapeHtml(member ? member.email : '') + '"><div class="form-hint">يُربط بالحساب ويُستخدم لـ «نسيت كلمة المرور».</div></div>' +
         '<div class="field"><label for="member-title">الصفة / المسمى الوظيفي</label><input id="member-title" name="title" type="text" maxlength="120" placeholder="مثال: مدير المركز الإعلامي" value="' + escapeHtml(member ? member.title : '') + '"></div>' +
         '<div class="field"><label for="member-specialty">التخصص</label><select id="member-specialty" name="specialty">' + specialtyOpts + '</select></div>' +
         (member ? '<div class="field"><label for="member-role">الصلاحية / الدور</label><select id="member-role" name="role">' + roleOpts + '</select><div class="form-hint">مشرف التقنية وحده يغيّر الصلاحيات. الترقية/التخفيض تسري فوراً.</div></div>' : '') +
@@ -1116,4 +1139,51 @@ function presencePanelHtml(users, p) {
     '<div class="presence-list">' + onlineList + '</div>' +
     '<div class="presence-subhead offline"><span class="presence-dot offline"></span> غير النشطين / لا يفتحون التطبيق <span class="n">' + fmtNumber(offline.length) + '</span></div>' +
     '<div class="presence-list">' + offlineList + '</div>';
+}
+function isResetRoute() {
+  return (location.hash || '').replace(/^#\/?/, '').split('/')[0] === 'reset-password';
+}
+function resetTokenFromHash() {
+  const parts = (location.hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (parts[1]) return parts[1];
+  const q = (location.hash || '').split('?')[1] || '';
+  const m = q.match(/(?:^|&)token=([^&]+)/);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+function openForgotModal() {
+  openModal({
+    title: 'نسيت كلمة المرور',
+    subtitle: 'أدخل اسم المستخدم أو البريد الإلكتروني المسجّل، وسنرسل رابط إعادة التعيين إليه.',
+    content:
+      '<form class="modal-form" data-form="forgot-password">' +
+        '<div class="modal-body">' +
+          '<div class="field"><label for="forgot-id">اسم المستخدم أو البريد الإلكتروني <span class="req">*</span></label>' +
+            '<input id="forgot-id" name="identifier" type="text" dir="ltr" required autocomplete="username" placeholder="username or name@example.com"></div>' +
+          '<div class="form-hint">إن لم يكن للحساب بريد مسجّل، يتواصل مع مشرف التقنية. لا يُكشف وجود الحساب.</div>' +
+        '</div>' +
+        '<div class="modal-foot"><button class="btn btn-gold" type="submit">' + icon('key', 15) + ' إرسال الرابط</button>' +
+          '<button class="btn btn-ghost" type="button" data-action="close-modal">إلغاء</button></div>' +
+      '</form>',
+    size: 'modal-sm'
+  });
+}
+function renderResetPassword() {
+  closeModal();
+  const app = document.getElementById('app');
+  const token = resetTokenFromHash();
+  const settings = Store.state.settings || {};
+  app.innerHTML =
+    '<div class="auth"><section class="auth-panel" style="flex:1;display:flex;align-items:center;justify-content:center;padding:24px">' +
+      '<div class="auth-card" style="width:100%;max-width:420px">' +
+        '<div class="auth-card-top"><div class="overline">' + icon('key', 13) + ' إعادة تعيين كلمة المرور</div><h2>كلمة مرور جديدة</h2><p>اختر كلمة مرور جديدة (٦ أحرف على الأقل).</p></div>' +
+        '<form class="auth-form" data-form="reset-password">' +
+          '<div class="auth-error" data-form-error hidden>' + icon('alert', 16) + '<span></span></div>' +
+          '<input type="hidden" name="token" value="' + escapeHtml(token) + '">' +
+          '<div class="field"><label for="reset-next">كلمة المرور الجديدة</label><input id="reset-next" name="next" type="password" autocomplete="new-password" minlength="6" required></div>' +
+          '<div class="field"><label for="reset-confirm">تأكيد كلمة المرور</label><input id="reset-confirm" name="confirm" type="password" autocomplete="new-password" minlength="6" required></div>' +
+          '<button class="btn btn-gold btn-lg auth-submit" type="submit">تعيين كلمة المرور</button>' +
+        '</form>' +
+        '<div class="row" style="justify-content:center;margin-top:10px"><a class="btn-link" href="#/">العودة لتسجيل الدخول</a></div>' +
+      '</div></section></div>';
+  document.title = 'إعادة تعيين كلمة المرور • ' + (settings.centerName || APP_META.name);
 }
