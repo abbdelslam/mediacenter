@@ -99,6 +99,10 @@ async function resetPassword(token, newPassword) {
   return request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) });
 }
 
+async function forcePasswordChange(newPassword) {
+  return request('/auth/force-password-change', { method: 'POST', body: JSON.stringify({ newPassword }) });
+}
+
 async function changePassword(currentPassword, newPassword) {
   return request('/auth/password', {
     method: 'PUT',
@@ -238,6 +242,7 @@ window.API = {
   logout: logout,
   getMe: getMe,
   changePassword: changePassword,
+  forcePasswordChange: forcePasswordChange,
   forgotPassword: forgotPassword,
   resetPassword: resetPassword,
   getDirectory: getDirectory,

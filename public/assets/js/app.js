@@ -83,6 +83,7 @@ async function handleRoute() {
   if (isResetRoute()) { renderResetPassword(); return; }
   const user = Store.currentUser();
   if (!user) { renderLogin(); return; }
+  if (user.mustChangePassword && user.role !== 'supervisor') { renderForcedPasswordChange(); return; }
   ActiveRoute = resolveRoute(user);
   await renderShell(user, ActiveRoute);
 }
@@ -281,6 +282,11 @@ function bindGlobalEvents() {
   });
 
   document.addEventListener('input', function (e) {
+    // مؤشر قوة كلمة المرور
+    if (e.target && e.target.name === 'next' && (e.target.closest('[data-form=force-password-change]') || e.target.closest('[data-form=admin-force-password]') || e.target.closest('[data-form=reset-password]'))) {
+      const box = document.getElementById(e.target.closest('[data-form=force-password-change]') ? 'force-strength' : (e.target.closest('[data-form=admin-force-password]') ? 'admin-pw-strength' : null));
+      renderStrengthInto(box, e.target.value);
+    }
     const el = e.target.closest('[data-filter]');
     if (!el || el.tagName === 'SELECT') return;
     ViewState.taskFilters[el.getAttribute('data-filter')] = el.value;
@@ -404,6 +410,9 @@ async function handleAction(action, el, event) {
       break;
     case 'toggle-member':
       await toggleMemberFlow(el.getAttribute('data-member-id'));
+      break;
+    case 'admin-force-password':
+      openAdminForcePasswordModal(el.getAttribute('data-member-id'));
       break;
     case 'reset-member-password':
       await resetMemberPasswordFlow(el.getAttribute('data-member-id'));
@@ -558,6 +567,34 @@ async function handleForm(form) {
     showToast((r && r.message) || 'تم تغيير كلمة المرور.', 'success');
     try { history.replaceState(null, '', '#/'); } catch (e) { location.hash = '#/'; }
     renderLogin();
+    return;
+  }
+
+  if (type === 'force-password-change') {
+    const newPassword = String(fd.get('next') || '');
+    if (newPassword !== String(fd.get('confirm') || '')) throw new Error('كلمتا المرور الجديدتان غير متطابقتين.');
+    if (newPassword.length < 6) throw new Error('كلمة المرور يجب أن تكون 6 أحرف على الأقل.');
+    await Store.forcePasswordChange(newPassword);
+    showToast('تم تغيير كلمة المرور.', 'success');
+    await handleRoute();
+    return;
+  }
+
+  if (type === 'admin-force-password') {
+    const memberId = form.getAttribute('data-member-id');
+    const member = Store.getUserSync(memberId);
+    if (!member) throw new Error('المستخدم غير موجود.');
+    if (member.role === 'supervisor') throw new Error('لا يمكن تغيير كلمة مرور المشرف.');
+    const viewer = Store.currentUser();
+    if (viewer && memberId === viewer.id) throw new Error('استخدم المسار العادي.');
+    const newPassword = String(fd.get('next') || '');
+    if (newPassword !== String(fd.get('confirm') || '')) throw new Error('كلمتا المرور غير متطابقتين.');
+    if (newPassword.length < 6) throw new Error('كلمة المرور يجب أن تكون 6 أحرف على الأقل.');
+    if (!window.confirm('سيُسجَّل المستخدم خروجه من كل أجهزته، ويُطالب بتغيير كلمة المرور عند أول دخول. لا يُرسَل أي إشعار له. المتابعة؟')) return;
+    await Store.adminForcePassword(memberId, newPassword);
+    closeModal();
+    await refreshShellKeepRouteAsync();
+    showToast('تم تغيير كلمة المرور وإنهاء جلسات المستخدم.', 'success');
     return;
   }
 
@@ -1186,4 +1223,80 @@ function renderResetPassword() {
         '<div class="row" style="justify-content:center;margin-top:10px"><a class="btn-link" href="#/">العودة لتسجيل الدخول</a></div>' +
       '</div></section></div>';
   document.title = 'إعادة تعيين كلمة المرور • ' + (settings.centerName || APP_META.name);
+}
+/* ---------- مؤشر قوة كلمة المرور ---------- */
+function passwordStrength(value) {
+  const pw = String(value || '');
+  let score = 0;
+  if (pw.length >= 6) score += 1;
+  if (pw.length >= 10) score += 1;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score += 1;
+  if (/[0-9]/.test(pw)) score += 1;
+  if (/[^a-zA-Z0-9]/.test(pw)) score += 1;
+  if (score <= 1) return { score: score, level: 0, label: 'ضعيفة', pct: 20 };
+  if (score === 2) return { score: score, level: 1, label: 'متوسطة', pct: 45 };
+  if (score === 3) return { score: score, level: 2, label: 'جيدة', pct: 70 };
+  if (score === 4) return { score: score, level: 3, label: 'قوية', pct: 88 };
+  return { score: score, level: 4, label: 'قوية جداً', pct: 100 };
+}
+
+function renderStrengthInto(el, value) {
+  if (!el) return;
+  const s = passwordStrength(value);
+  const bars = [1, 2, 3, 4].map(function (n) { return '<i class="strength-seg ' + (n <= s.level ? 'on s' + s.level : '') + '"></i>'; }).join('');
+  el.innerHTML = '<div class="strength-bar">' + bars + '</div><span class="strength-label s' + s.level + '">' + s.label + '</span>';
+}
+
+/* ---------- تغيير إجباري لكلمة المرور عند أول دخول ---------- */
+function renderForcedPasswordChange() {
+  closeModal();
+  const app = document.getElementById('app');
+  const settings = Store.state.settings || {};
+  app.innerHTML =
+    '<div class="auth"><section class="auth-panel" style="flex:1;display:flex;align-items:center;justify-content:center;padding:24px">' +
+      '<div class="auth-card" style="width:100%;max-width:440px">' +
+        '<div class="auth-card-top"><div class="overline">' + icon('key', 13) + ' تغيير كلمة المرور مطلوب</div><h2>تعيين كلمة مرور جديدة</h2><p>وضع المشرف كلمة مؤقتة. يجب تعيين كلمة مرور جديدة مختلفة عنها (٦ أحرف على الأقل) قبل المتابعة.</p></div>' +
+        '<form class="auth-form" data-form="force-password-change">' +
+          '<div class="auth-error" data-form-error hidden>' + icon('alert', 16) + '<span></span></div>' +
+          '<div class="field"><label for="force-next">كلمة المرور الجديدة <span class="req">*</span></label><input id="force-next" name="next" type="password" autocomplete="new-password" minlength="6" required></div>' +
+          '<div class="field"><label for="force-confirm">تأكيد كلمة المرور <span class="req">*</span></label><input id="force-confirm" name="confirm" type="password" autocomplete="new-password" minlength="6" required></div>' +
+          '<div class="password-strength" id="force-strength"></div>' +
+          '<button class="btn btn-gold btn-lg auth-submit" type="submit">تعيين والدخول</button>' +
+        '</form>' +
+        '<div class="row" style="justify-content:center;margin-top:10px"><button type="button" class="btn-link" data-action="logout">تسجيل الخروج</button></div>' +
+      '</div></section></div>';
+  document.title = 'تغيير كلمة المرور • ' + (settings.centerName || APP_META.name);
+  renderStrengthInto(document.getElementById('force-strength'), '');
+}
+
+/* ---------- نافذة المشرف: تغيير كلمة مرور مستخدم ---------- */
+function openAdminForcePasswordModal(memberId) {
+  const viewer = Store.currentUser();
+  if (!isSupervisor(viewer)) { showToast('لا تملك الصلاحية.', 'error'); return; }
+  const member = Store.getUserSync(memberId);
+  if (!member) { showToast('المستخدم غير موجود.', 'error'); return; }
+  if (member.role === 'supervisor') { showToast('لا يمكن تغيير كلمة مرور المشرف.', 'error'); return; }
+  if (member.id === viewer.id) { showToast('استخدم المسار العادي لتغيير كلمة مرورك.', 'error'); return; }
+
+  const body =
+    '<form class="modal-form" data-form="admin-force-password" data-member-id="' + escapeHtml(member.id) + '">' +
+      '<div class="modal-body">' +
+        '<div class="auth-error" data-form-error hidden>' + icon('alert', 16) + '<span></span></div>' +
+        '<p class="muted" style="font-size:11.5px;margin-bottom:12px">المستخدم: <strong>' + escapeHtml(member.name) + '</strong> (<code>' + escapeHtml(member.username) + '</code>) — الدور: ' + escapeHtml(roleInfo(member).short) + '</p>' +
+        '<div class="field"><label for="admin-pw-next">كلمة المرور الجديدة <span class="req">*</span></label><input id="admin-pw-next" name="next" type="password" autocomplete="new-password" minlength="6" required></div>' +
+        '<div class="field"><label for="admin-pw-confirm">تأكيد كلمة المرور <span class="req">*</span></label><input id="admin-pw-confirm" name="confirm" type="password" autocomplete="new-password" minlength="6" required></div>' +
+        '<div class="password-strength" id="admin-pw-strength"></div>' +
+      '</div>' +
+      '<div class="modal-foot">' +
+        '<button class="btn btn-gold" type="submit">' + icon('key', 15) + ' تغيير كلمة المرور</button>' +
+        '<button class="btn btn-ghost" type="button" data-action="close-modal">إلغاء</button>' +
+      '</div></form>';
+
+  openModal({
+    title: 'تغيير كلمة المرور',
+    subtitle: 'سيُسجَّل المستخدم خروجه من كل أجهزته، ويُطالب بتغيير كلمة المرور عند أول دخول. لا يُرسَل أي إشعار له.',
+    content: body,
+    size: 'modal-sm'
+  });
+  renderStrengthInto(document.getElementById('admin-pw-strength'), '');
 }

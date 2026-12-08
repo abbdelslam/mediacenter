@@ -657,6 +657,7 @@ function leadershipSection() {
       '<div class="member-card-foot">' +
         '<a class="btn btn-outline btn-sm" href="#/members/' + l.id + '">' + icon('eye', 14) + ' الملف الشخصي</a>' +
         '<button class="btn btn-gold btn-sm" data-action="edit-member" data-member-id="' + l.id + '" title="تعديل">' + icon('edit', 14) + ' تعديل</button>' +
+        (l.role === 'supervisor' ? '' : '<button class="btn btn-ghost btn-sm" data-action="admin-force-password" data-member-id="' + l.id + '" title="تغيير كلمة المرور">' + icon('key', 14) + '</button>') +
       '</div>' +
     '</article>';
   }).join('');
@@ -926,6 +927,7 @@ async function settingsMembers() {
       '<td>' + (m.active ? '<span class="badge badge-status status-done">نشط</span>' : '<span class="badge badge-status status-new">موقوف</span>') + '</td>' +
       '<td><div class="actions-cell">' +
         '<button class="btn btn-outline btn-sm" data-action="edit-member" data-member-id="' + m.id + '">تعديل</button>' +
+        (m.role === 'supervisor' ? '' : '<button class="btn btn-ghost btn-sm" data-action="admin-force-password" data-member-id="' + m.id + '" title="تغيير كلمة المرور">' + icon('key', 13) + ' تغيير كلمة المرور</button>') +
         '<button class="btn btn-ghost btn-sm" data-action="reset-member-password" data-member-id="' + m.id + '" title="إعادة كلمة المرور">' + icon('key', 13) + '</button>' +
         '<button class="btn btn-ghost btn-sm" data-action="toggle-member" data-member-id="' + m.id + '" title="' + (m.active ? 'إيقاف الحساب' : 'تنشيط الحساب') + '">' + icon('power', 13) + '</button>' +
       '</div></td>' +

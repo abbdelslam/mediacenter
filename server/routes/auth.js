@@ -18,6 +18,7 @@ function serializeUser(user) {
     specialty: user.specialty,
     title: user.title,
     active: user.active,
+    mustChangePassword: !!user.mustChangePassword,
     createdAt: user.createdAt,
   };
 }
@@ -80,7 +81,7 @@ router.post(
 
     res.json({
       ...serializeUser(user),
-      token: generateToken(user._id),
+      token: generateToken(user),
     });
   })
 );
@@ -88,6 +89,47 @@ router.post(
 // GET /api/auth/me
 router.get('/me', protect, asyncHandler(async (req, res) => {
   res.json(serializeUser(req.user));
+}));
+
+// POST /api/auth/force-password-change — تغيير إجباري لكلمة المرور بعد إعادة تعيين من المشرف
+router.post('/force-password-change', protect, createRateLimit({ windowMs: 15 * 60 * 1000, max: 10 }), asyncHandler(async (req, res) => {
+  if (req.user.role === 'supervisor') {
+    res.status(403);
+    throw new Error('حساب المشرف ليس خاضعاً لهذا التغيير. يغيّر المشرف كلمة مروره لنفسه عبر المسار العادي.');
+  }
+  if (!req.user.mustChangePassword) {
+    res.status(400);
+    throw new Error('لا يلزم تغيير كلمة المرور. استخدم مسار تغيير كلمة المرور العادي.');
+  }
+
+  const newPassword = req.body && req.body.newPassword;
+  if (!newPassword) { res.status(400); throw new Error('أدخل كلمة المرور الجديدة.'); }
+  if (String(newPassword).length < 6) { res.status(400); throw new Error('كلمة المرور يجب أن تكون 6 أحرف على الأقل.'); }
+
+  const user = await User.findById(req.user._id).select('+password');
+  if (!user) { res.status(404); throw new Error('المستخدم غير موجود.'); }
+
+  // الكلمة الجديدة يجب أن تختلف عن التي وضعها المشرف
+  if (await user.matchPassword(String(newPassword))) {
+    res.status(400);
+    throw new Error('كلمة المرور الجديدة يجب أن تختلف عن الكلمة المؤقتة.');
+  }
+
+  user.password = newPassword;
+  user.mustChangePassword = false;
+  user.tokenVersion = (user.tokenVersion || 0) + 1; // إبطال كل الجلسات السابقة، ثم إصدار جلسة جديدة
+  user.resetPasswordToken = null;
+  user.resetPasswordExpires = null;
+  await user.save();
+
+  const { writeAudit } = require('../utils/audit');
+  await writeAudit({ action: 'user.password.force_changed', actor: req.user, target: user, req });
+
+  res.json({
+    message: 'تم تغيير كلمة المرور. يمكنك الدخول بشكل طبيعي.',
+    token: generateToken(user),
+    user: serializeUser(user),
+  });
 }));
 
 // PUT /api/auth/password — تغيير كلمة مرور المستخدم الحالي
@@ -148,7 +190,7 @@ router.post('/forgot-password', createRateLimit({ windowMs: 15 * 60 * 1000, max:
     ],
   });
 
-  if (user && user.email && user.role !== 'secretary' && user.role !== 'director') {
+  if (user && user.email && user.role !== 'supervisor' && user.role !== 'secretary' && user.role !== 'director') {
     const token = crypto.randomBytes(32).toString('hex');
     user.resetPasswordToken = hashToken(token);
     user.resetPasswordExpires = new Date(Date.now() + RESET_TTL_MS);
@@ -176,7 +218,7 @@ router.post('/reset-password', createRateLimit({ windowMs: 15 * 60 * 1000, max: 
     resetPasswordToken: hashToken(token),
     resetPasswordExpires: { $gt: new Date() },
     active: true,
-    role: { $nin: ['secretary', 'director'] },
+    role: { $nin: ['secretary', 'director', 'supervisor'] },
   }).select('+resetPasswordToken +resetPasswordExpires +password');
 
   if (!user) { res.status(400); throw new Error('الرابط غير صالح أو منتهي. اطلب رابطاً جديداً.'); }

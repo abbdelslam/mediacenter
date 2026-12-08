@@ -25,7 +25,25 @@ const protect = async (req, res, next) => {
       return res.status(403).json({ message: 'هذا الحساب موقوف. تواصل مع إدارة المركز.' });
     }
 
+    // انتهاء صلاحية الجلسات: إن زادت نسخة الجلسة بعد تغيير الباسورد تُرفض الطلبات القديمة
+    const tokenVersion = typeof decoded.tv === 'number' ? decoded.tv : (decoded.tv || 0);
+    if (tokenVersion !== (user.tokenVersion || 0)) {
+      return res.status(401).json({ message: 'الجلسة منتهية. سجّل الدخول مجدداً.', code: 'SESSION_REVOKED' });
+    }
+
     req.user = user;
+
+    // إجباري: عند mustChangePassword لا يُسمح بأي شيء إلا عرض الذات ومسار تغيير الباسورد الإجباري
+    if (user.mustChangePassword) {
+      const p = String(req.originalUrl || req.url || '').split('?')[0];
+      const allowed =
+        (req.method === 'GET' && p === '/api/auth/me') ||
+        p === '/api/auth/force-password-change';
+      if (!allowed) {
+        return res.status(403).json({ message: 'يجب تغيير كلمة المرور أولاً قبل المتابعة.', code: 'MUST_CHANGE_PASSWORD' });
+      }
+    }
+
     touchLastSeen(user);
     return next();
   } catch (error) {

@@ -2164,3 +2164,19 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--emerald-
 .presence-subhead { display:flex; align-items:center; gap:7px; margin: 12px 0 6px; font-size: 11px; font-weight: 800; color: var(--emerald-900); }
 .presence-subhead.offline { color: var(--muted); border-top:1px dashed #e0dbce; padding-top:12px; }
 .presence-subhead .n { background:#eee8d8; color:var(--muted); border-radius:999px; padding:1px 7px; font-size:9.5px; }
+
+
+.password-strength { display:flex; align-items:center; gap:10px; margin:6px 0 10px; }
+.strength-bar { display:flex; gap:4px; flex:1; }
+.strength-seg { display:block; height:6px; border-radius:4px; background:#e3ded1; flex:1; }
+.strength-seg.on.s0 { background:#d64545; }
+.strength-seg.on.s1 { background:#d98a24; }
+.strength-seg.on.s2 { background:#2a8662; }
+.strength-seg.on.s3 { background:#1f7a52; }
+.strength-seg.on.s4 { background:#1f7a52; }
+.strength-label { font-size:10.5px; font-weight:700; min-width:60px; }
+.strength-label.s0 { color:#b43434; }
+.strength-label.s1 { color:#a86a14; }
+.strength-label.s2 { color:#1f7a52; }
+.strength-label.s3 { color:#1f7a52; }
+.strength-label.s4 { color:#1f7a52; }

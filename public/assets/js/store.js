@@ -68,6 +68,7 @@ const Store = (function () {
       specialty: user.specialty !== undefined ? user.specialty : (previous.specialty || null),
       title: user.title !== undefined ? user.title : (previous.title || ''),
       email: user.email !== undefined ? (user.email || null) : (previous.email || null),
+      mustChangePassword: user.mustChangePassword !== undefined ? !!user.mustChangePassword : !!previous.mustChangePassword,
       active: user.active !== undefined ? user.active : (previous.active !== false),
       createdAt: user.createdAt || previous.createdAt || null,
     };
@@ -430,6 +431,14 @@ const Store = (function () {
     return result;
   }
 
+  async function adminForcePassword(memberId, newPassword) {
+    assertSupervisor('لا تملك صلاحية تغيير كلمات مرور المستخدمين.');
+    // لا يُسمح بالاستهداف على الواجهة؛ الخادم يفرضه
+    await API.resetUserPassword(idOf(memberId), newPassword);
+    emit();
+    return true;
+  }
+
   async function resetMemberPassword(memberId) {
     assertSupervisor('لا تملك صلاحية إدارة الأعضاء.');
     await API.resetUserPassword(idOf(memberId), (typeof APP_META !== 'undefined' && APP_META.demoPassword) || '123456');
@@ -442,6 +451,15 @@ const Store = (function () {
   }
   async function resetPassword(token, newPassword) {
     return API.resetPassword(token, newPassword);
+  }
+
+  async function forcePasswordChange(newPassword) {
+    const result = await API.forcePasswordChange(newPassword);
+    if (result && result.token) API.setToken(result.token);
+    currentUserData = cacheUser((result && result.user) || currentUserData);
+    try { await loadAll(); } catch (e) { /* يُظهر الخطأ لاحقاً */ }
+    emit();
+    return result;
   }
 
   async function changePassword(userId, currentPassword, newPassword) {
@@ -611,7 +629,9 @@ const Store = (function () {
     updateMember: updateMember,
     toggleMember: toggleMember,
     resetMemberPassword: resetMemberPassword,
+    adminForcePassword: adminForcePassword,
     changePassword: changePassword,
+    forcePasswordChange: forcePasswordChange,
     forgotPassword: forgotPassword,
     resetPassword: resetPassword,
     updateSettings: updateSettings,

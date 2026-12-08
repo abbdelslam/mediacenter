@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const asyncHandler = require('express-async-handler');
 const User = require('../models/User');
 const seedDatabase = require('../seedRunner');
@@ -58,6 +58,7 @@ router.post('/reset-password', asyncHandler(async function (req, res) {
     res.status(404);
     throw new Error('المستخدم غير موجود.');
   }
+  if (user.role === 'supervisor') { res.status(403); throw new Error('لا يُسمح بتغيير كلمة مرور المشرف.'); }
 
   if (password) {
     if (String(password).length < 6) { res.status(400); throw new Error('كلمة المرور ٦ أحرف على الأقل.'); }
